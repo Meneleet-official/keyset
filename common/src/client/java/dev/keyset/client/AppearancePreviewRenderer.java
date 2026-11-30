@@ -7,6 +7,7 @@ import dev.keyset.editor.KeyboardDiagramLayout;
 import dev.keyset.editor.KeyboardLayouts;
 import dev.keyset.editor.MouseDiagramLayout;
 import dev.keyset.editor.MouseDiagramPainter;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.AppearancePalette;
 import dev.keyset.profile.UiAppearance;
 import java.util.ArrayList;
@@ -108,8 +109,7 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         if (content > height) {
             int thumb = Math.max(12, height * height / content);
             int thumbY = y + (height - thumb) * offset / Math.max(1, content - height);
-            graphics.fill(x + width - 3, y, x + width, y + height, palette.row());
-            graphics.fill(x + width - 3, thumbY, x + width, thumbY + thumb, palette.muted());
+            PixelPainter.scrollbar(graphics::fill, x + width - 3, y, 3, height, thumbY, thumb, palette, false);
         }
     }
 
@@ -154,6 +154,14 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         graphics.fill(x + pad, top, x + pad + leftWidth, top + 1, palette.border());
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.input_keyboard"),
             x + pad + 6, top + 6, leftWidth - 12, palette.text());
+        int keySize = Math.min(14, (leftWidth - 12) / 5 - 2);
+        if (keySize >= 3 && top + 22 + 3 * (keySize + 2) <= top + panelHeight - 2) {
+            int gridX = x + pad + (leftWidth - 5 * (keySize + 2) + 2) / 2;
+            for (int i = 0; i < 15; i++) {
+                KeycapPainter.draw(graphics::fill, gridX + (i % 5) * (keySize + 2), top + 22 + (i / 5) * (keySize + 2),
+                    keySize, keySize, palette, new KeycapPainter.State(false, false, i % 3 == 0, false, false, false));
+            }
+        }
         int actionsX = x + pad + leftWidth + gap;
         graphics.fill(actionsX, top, actionsX + rightWidth, top + panelHeight, palette.panel());
         graphics.fill(actionsX, top, actionsX + rightWidth, top + 1, palette.border());
@@ -166,39 +174,56 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         }
     }
 
-    /** The places the accent color shows up: selected tab, primary button, search underline, badge, scroll thumb. */
+    /** The places the accent color shows up: selected tab, primary button, search field, badge, scroll thumb. */
     private void accentMock(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height,
                             AppearancePalette palette) {
         graphics.fill(x, y, x + width, y + height, palette.panel());
-        int pad = 8, tabWidth = Math.max(10, (width - 2 * pad - 4) / 2);
-        int tabY = y + pad;
-        graphics.fill(x + pad, tabY, x + pad + tabWidth, tabY + 18, palette.selected());
-        graphics.fill(x + pad, tabY + 16, x + pad + tabWidth, tabY + 18, palette.accent());
-        Component tab = Component.translatable("keyset.input_keyboard");
-        graphics.text(font, tab, x + pad + (tabWidth - font.width(tab)) / 2, tabY + 5, palette.accentText(), false);
-        graphics.fill(x + pad + tabWidth + 4, tabY, x + width - pad, tabY + 18, palette.control());
-        Component other = Component.translatable("keyset.input_mouse");
-        graphics.text(font, other, x + pad + tabWidth + 4 + (width - pad - (x + pad + tabWidth + 4 - x) - font.width(other)) / 2,
-            tabY + 5, palette.text(), false);
+        int pad = 8, innerWidth = width - 2 * pad, tabWidth = Math.max(10, (innerWidth - 4) / 2);
+        // Tabs, button, search field and badge row; tall areas add a small list and three keys.
+        boolean tall = height >= 200;
+        int tabY = y + Math.max(4, (height - (tall ? 192 : 104)) / 2);
+        var tab = PixelPainter.button(graphics::fill, x + pad, tabY, tabWidth, 18, palette,
+            PixelPainter.Kind.TAB, false, true, true, false);
+        centered(graphics, font, Component.translatable("keyset.input_keyboard"), x + pad, tabY + tab.dy(),
+            tabWidth, tab.color());
+        int otherX = x + pad + tabWidth + 4, otherWidth = Math.max(1, x + width - pad - otherX);
+        var other = PixelPainter.button(graphics::fill, otherX, tabY, otherWidth, 18, palette,
+            PixelPainter.Kind.TAB, false, false, true, false);
+        centered(graphics, font, Component.translatable("keyset.input_mouse"), otherX, tabY + other.dy(),
+            otherWidth, other.color());
         int buttonY = tabY + 26;
-        graphics.fill(x + pad, buttonY, x + width - pad, buttonY + 20, palette.control());
-        graphics.fill(x + pad, buttonY + 18, x + width - pad, buttonY + 20, palette.accent());
-        Component done = Component.translatable("keyset.done");
-        graphics.text(font, done, x + (width - font.width(done)) / 2, buttonY + 6, palette.text(), false);
-        int searchY = buttonY + 30;
-        graphics.fill(x + pad, searchY, x + width - pad, searchY + 18, palette.control());
-        graphics.fill(x + pad, searchY + 17, x + width - pad, searchY + 18, palette.accent());
+        var done = PixelPainter.button(graphics::fill, x + pad, buttonY, innerWidth, 20, palette,
+            PixelPainter.Kind.PRIMARY, false, false, true, false);
+        centered(graphics, font, Component.translatable("keyset.done"), x + pad, buttonY + done.dy(),
+            innerWidth, done.color());
+        int searchY = buttonY + 28;
+        PixelPainter.textField(graphics::fill, x + pad, searchY, innerWidth, 18, palette, true);
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.search_hint"), x + pad + 4, searchY + 5,
-            width - 2 * pad - 8, palette.muted());
-        int badgeY = searchY + 28;
-        String badge = "✓ " + Component.translatable("keyset.profile_active_badge").getString();
-        int badgeWidth = font.width(badge) + 10;
-        graphics.fill(x + pad, badgeY, x + pad + badgeWidth, badgeY + 14, palette.selected());
-        graphics.outline(x + pad, badgeY, badgeWidth, 14, palette.accent());
-        graphics.text(font, badge, x + pad + 5, badgeY + 3, palette.accentText(), false);
-        int trackX = x + width - pad - 3;
-        graphics.fill(trackX, badgeY, trackX + 3, badgeY + 40, 0x90000000);
-        graphics.fill(trackX, badgeY + 6, trackX + 3, badgeY + 22, palette.accent());
+            innerWidth - 8, palette.muted());
+        int badgeY = searchY + 26;
+        String badge = Component.translatable("keyset.profile_active_badge").getString();
+        graphics.text(font, badge, x + pad, badgeY + 2, palette.accentBar(), false);
+        PixelPainter.scrollbar(graphics::fill, x + width - pad - 3, badgeY, 3, 24, badgeY + 4, 12, palette, true);
+        if (!tall) return;
+        int listY = badgeY + 32;
+        for (int i = 0; i < 4; i++) {
+            int rowY = listY + i * 12;
+            var row = PixelPainter.listRow(graphics::fill, x + pad, rowY, innerWidth, 12, palette,
+                i % 2 == 0 ? PixelPainter.Zebra.EVEN : PixelPainter.Zebra.ODD, false, i == 1, false);
+            graphics.fill(x + pad + 6, rowY + 4, x + pad + 6 + innerWidth / 3, rowY + 8,
+                i == 1 ? row.color() : palette.muted());
+        }
+        int keyY = listY + 56, keyX = x + (width - 80) / 2;
+        for (int i = 0; i < 3; i++) {
+            KeycapPainter.draw(graphics::fill, keyX + i * 28, keyY, 24, 24, palette,
+                new KeycapPainter.State(false, i == 1, true, false, false, false));
+        }
+    }
+
+    private static void centered(GuiGraphicsExtractor graphics, Font font, Component text,
+                                 int x, int y, int width, int color) {
+        int textWidth = Math.min(font.width(text), Math.max(1, width - 4));
+        KeysetWidgets.drawText(graphics, font, text, x + (width - textWidth) / 2, y, textWidth, color);
     }
 
     /**
@@ -219,7 +244,7 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         int own = states.indexOf(focus);
         Collections.swap(states, 0, own);
         int columns = 4, rows = 3;
-        int pitch = Math.max(8, Math.min(Math.min((width - 8) / columns, (height - 8) / rows), 44));
+        int pitch = Math.max(8, Math.min(Math.min((width - 8) / columns, (height - 8) / rows), 56));
         int startX = x + (width - pitch * columns) / 2, startY = y + (height - pitch * rows) / 2;
         for (int i = 0; i < letters.length; i++) {
             Focus kind = states.get(i);
@@ -228,7 +253,8 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
             int keyX = startX + (i % columns) * pitch, keyY = startY + (i / columns) * pitch, size = pitch - 2;
             KeycapPainter.draw(graphics::fill, keyX, keyY, size, size, palette, state);
             KeycapRenderer.drawKey(graphics, font, "key.keyboard." + letters[i].toLowerCase(Locale.ROOT), letters[i],
-                KeycapPainter.faceBounds(keyX, keyY, size, size), KeycapPainter.labelColor(palette, state), 0.3f,
+                KeycapPainter.faceBounds(keyX, keyY, size, size, state.selected()),
+                KeycapPainter.labelColor(palette, state), 0.3f,
                 appearance.keyboardPresentation());
         }
     }
@@ -256,8 +282,14 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         KeysetWidgets.drawText(graphics, font, heading, x + 6, y + 6, width - 12, palette.text());
         int top = y + 22, areaHeight = Math.max(1, height - 26);
         switch (focus) {
-            case LAYOUT -> layoutSchematic(graphics, font, x + 4, top, width - 8,
-                Math.max(SCHEMATIC_HEIGHT, Math.min(areaHeight, 150)), appearance, palette);
+            case LAYOUT -> {
+                // A 16:10 miniature window plus its caption line, centered in the area.
+                int boxWidth = Math.max(1, Math.min(width - 8, (areaHeight - 14) * 16 / 10));
+                int boxHeight = Math.max(1, boxWidth * 10 / 16);
+                layoutSchematic(graphics, font, x + 4 + (width - 8 - boxWidth) / 2,
+                    top + Math.max(0, (areaHeight - 14 - boxHeight) / 2), boxWidth, boxHeight + 14,
+                    appearance, palette);
+            }
             case ROWS -> rowsDemo(graphics, font, x + 4, top, width - 8, areaHeight, appearance, palette);
             case MOUSE -> mouse(graphics, font, x + 4, top, width - 8, areaHeight, appearance.mouseScale(), palette);
             case PANEL, ACCENT, BOUND, CONFLICT, FREE ->
@@ -275,12 +307,14 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         int chipWidth = Math.min(54, Math.max(30, width / 4));
         int rowY = y;
         for (int i = 0; i < names.length && rowY + rowPx - 2 <= y + height - 12; i++, rowY += rowPx) {
-            graphics.fill(x, rowY, x + width, rowY + rowPx - 2, i % 2 == 0 ? palette.row() : palette.rowAlternate());
+            PixelPainter.listRow(graphics::fill, x, rowY, width, rowPx - 2, palette,
+                i % 2 == 0 ? PixelPainter.Zebra.EVEN : PixelPainter.Zebra.ODD, false, false, false);
             int textY = rowY + (rowPx - 2 - font.lineHeight) / 2;
             KeysetWidgets.drawText(graphics, font, Component.translatable(names[i]), x + 6, textY,
                 Math.max(1, width - chipWidth - 20), palette.text());
-            int chipY = rowY + 1;
-            graphics.fill(x + width - chipWidth - 6, chipY, x + width - 6, rowY + rowPx - 3, palette.keyFace());
+            int chipHeight = Math.max(1, Math.min(19, rowPx - 4));
+            PixelPainter.binding(graphics::fill, x + width - chipWidth - 6, rowY + (rowPx - 2 - chipHeight) / 2,
+                chipWidth, chipHeight, palette, false, false, true, false, false, false);
             graphics.text(font, keys[i], x + width - 6 - chipWidth / 2 - font.width(keys[i]) / 2, textY, palette.text(), false);
         }
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_pixels", Integer.toString(rowPx)),
@@ -297,23 +331,42 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         int inputX = right ? x + width - inputWidth : x;
         int actionsX = right ? x : x + inputWidth + gap;
         int paneHeight = height - 14;
-        graphics.fill(actionsX, y, actionsX + actionsWidth, y + paneHeight, palette.row());
+        graphics.fill(actionsX, y, actionsX + actionsWidth, y + paneHeight, palette.panel());
         int rowPx = appearance.rowHeight();
-        int rowHeight = Math.max(3, Math.round(rowPx * 0.45f));
+        int rowHeight = Math.max(3, Math.round(rowPx * paneHeight / 220f));
+        int blockWidth = Math.max(2, actionsWidth / 4);
+        int blockHeight = Math.max(1, rowHeight - 2);
+        int blockX = actionsX + actionsWidth - 5 - blockWidth;
+        int barHeight = Math.max(1, Math.min(3, rowHeight / 4));
         for (int row = 0, rowY = y + 3; rowY + rowHeight <= y + paneHeight - 2; row++, rowY += rowHeight + 1) {
             graphics.fill(actionsX + 3, rowY, actionsX + actionsWidth - 3, rowY + rowHeight,
                     row % 2 == 0 ? palette.control() : palette.rowAlternate());
-            graphics.fill(actionsX + actionsWidth - 3 - actionsWidth / 4, rowY + 1,
-                    actionsX + actionsWidth - 5, rowY + rowHeight - 1, palette.keyFace());
+            // A stand-in for the action name, of uneven length so the rows read as text.
+            int barWidth = Math.min(blockX - actionsX - 10, actionsWidth * (30 + row * 13 % 25) / 100);
+            int barY = rowY + (rowHeight - barHeight) / 2;
+            if (barWidth > 0) {
+                graphics.fill(actionsX + 6, barY, actionsX + 6 + barWidth, barY + barHeight, palette.muted());
+            }
+            int blockY = rowY + (rowHeight - blockHeight) / 2;
+            graphics.fill(blockX, blockY, blockX + blockWidth, blockY + blockHeight, palette.keyFace());
+            if (blockHeight >= 5) {
+                PixelPainter.outline4(graphics::fill, blockX, blockY, blockWidth, blockHeight, palette.keyEdge());
+                graphics.fill(blockX + blockWidth / 3, barY, blockX + blockWidth - blockWidth / 3, barY + barHeight,
+                        palette.text());
+            }
         }
         graphics.fill(inputX, y, inputX + inputWidth, y + paneHeight, palette.panelLight());
-        graphics.outline(inputX, y, inputWidth, paneHeight, palette.accent());
-        int keySize = Math.max(2, Math.min(4, inputWidth / 12));
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 7; col++) {
-                int kx = inputX + 4 + col * (keySize + 1), ky = y + 4 + row * (keySize + 1);
-                if (kx + keySize > inputX + inputWidth - 3 || ky + keySize > y + paneHeight - 3) continue;
-                graphics.fill(kx, ky, kx + keySize, ky + keySize, palette.keyEdge());
+        PixelPainter.outline4(graphics::fill, inputX, y, inputWidth, paneHeight, palette.accentBar());
+        int keySize = Math.max(2, Math.min(12, Math.min((inputWidth - 8) / 10 - 1, (paneHeight - 8) / 4 - 1)));
+        int columns = Math.max(0, Math.min(10, (inputWidth - 7) / (keySize + 1)));
+        int rows = Math.max(0, Math.min(6, (paneHeight - 7) / (keySize + 1)));
+        int gridX = inputX + (inputWidth - columns * (keySize + 1) + 1) / 2;
+        int gridY = y + (paneHeight - rows * (keySize + 1) + 1) / 2;
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < columns; col++) {
+                KeycapPainter.draw(graphics::fill, gridX + col * (keySize + 1), gridY + row * (keySize + 1),
+                        keySize, keySize, palette,
+                        new KeycapPainter.State(false, false, (row + col) % 3 == 0, false, false, false));
             }
         }
         Component caption = Component.translatable("keyset.appearance_preview_layout",

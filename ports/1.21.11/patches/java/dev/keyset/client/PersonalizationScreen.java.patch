@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/PersonalizationScreen.java
 +++ b/dev/keyset/client/PersonalizationScreen.java
-@@ -14,7 +14,7 @@
+@@ -15,7 +15,7 @@
  import java.util.EnumMap;
  import java.util.List;
  import java.util.Locale;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -606,7 +606,7 @@
+@@ -607,7 +607,7 @@
      }
  
      @Override
@@ -18,7 +18,7 @@
          updateFocus(mouseX, mouseY);
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, layout.totalInnerWidth(), UiTheme.text());
-@@ -629,7 +629,7 @@
+@@ -630,7 +630,7 @@
              int errorY = footerY - 12;
              KeysetWidgets.drawText(graphics, font, error, innerX, errorY, layout.totalInnerWidth(), UiTheme.red());
          }
@@ -27,7 +27,7 @@
      }
  
      /** The preview follows the setting row under the cursor and keeps the last one when the cursor leaves. */
-@@ -661,7 +661,7 @@
+@@ -662,7 +662,7 @@
          };
      }
  
@@ -36,18 +36,16 @@
          for (HexColorField field : HexColorField.values()) {
              int row = field.ordinal();
              if (!isColorRowVisible(row)) continue;
-@@ -676,8 +676,8 @@
-                     UiTheme.widgetSurface(UiTheme.control()));
-             int outline = parseHex(box.getValue()) == null ? UiTheme.red()
-                     : box.isFocused() ? UiTheme.accent() : UiTheme.border();
--            graphics.outline(colorInputX, y + 2, colorInputWidth, 20, outline);
+@@ -675,7 +675,7 @@
+             EditBox box = colorBoxes.get(field);
+             PixelPainter.textField(graphics::fill, colorInputX, y + 2, colorInputWidth, 20,
+                     UiTheme.currentPalette(), box.isFocused(), parseHex(box.getValue()) == null);
 -            graphics.text(font, "#", colorInputX + 5, y + 7, UiTheme.muted(), false);
-+            graphics.renderOutline(colorInputX, y + 2, colorInputWidth, 20, outline);
 +            graphics.drawString(font, "#", colorInputX + 5, y + 7, UiTheme.muted(), false);
          }
          int opacityRow = COLOR_ROW_COUNT - 1;
          if (isColorRowVisible(opacityRow)) {
-@@ -688,7 +688,7 @@
+@@ -686,7 +686,7 @@
          drawScrollBar(graphics, colorListTop, COLOR_ROW_COUNT, colorCapacity, colorScroll);
      }
  
@@ -56,8 +54,8 @@
          if (capacity >= count) return;
          int trackHeight = capacity * COLOR_ROW_HEIGHT - 2;
          int thumbHeight = Math.max(12, trackHeight * capacity / count);
-@@ -697,19 +697,19 @@
-         graphics.fill(innerX + innerWidth - 3, thumbY, innerX + innerWidth, thumbY + thumbHeight, UiTheme.muted());
+@@ -695,19 +695,19 @@
+                 UiTheme.currentPalette(), false);
      }
  
 -    private void drawColorSample(GuiGraphicsExtractor graphics, HexColorField field,
@@ -79,7 +77,7 @@
              graphics.fill(x + 10, y + 3, x + 12, y + 10, UiTheme.border());
              graphics.fill(x + 9, y + 6, x + 13, y + 9, body);
              return;
-@@ -720,7 +720,7 @@
+@@ -718,7 +718,7 @@
          graphics.fill(x, y, x + 22, y + 19, colors.edge());
          graphics.fill(x + 1, y + 1, x + 21, y + 18, colors.face());
          String label = field == HexColorField.BOUND_KEY ? "A" : field == HexColorField.CONFLICT_KEY ? "!" : "-";
@@ -88,15 +86,12 @@
      }
  
      @Override
-@@ -745,9 +745,9 @@
+@@ -743,7 +743,7 @@
          }
  
          @Override
 -        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 +        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              drawColorSample(graphics, field, KeysetClient.appearance(), getX(), getY());
--            if (isHoveredOrFocused()) graphics.outline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
-+            if (isHoveredOrFocused()) graphics.renderOutline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
-                     UiTheme.accent());
-         }
-     }
+             if (isHoveredOrFocused()) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
+                     getWidth() + 2, getHeight() + 2, UiTheme.currentPalette().accentBar());

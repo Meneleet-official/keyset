@@ -1,6 +1,7 @@
 package dev.keyset.client;
 
 import dev.keyset.KeysetClient;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.AppearancePreset;
 import dev.keyset.profile.SavedTheme;
 import dev.keyset.profile.ThemeStore;
@@ -49,6 +50,9 @@ public final class ThemeLibraryScreen extends ScaledScreen {
     private int panelX, panelY, panelWidth, panelHeight, innerX, innerWidth;
     private int nameInputX, nameInputY, nameInputWidth;
     private int listTop, listBottom, statusY, transferY, transferY2, footerY, scroll, capacity;
+    /** The theme count changed the card height; widgets are rebuilt on the next tick, outside any button callback. */
+    private boolean relayoutPending;
+    private boolean reuseThemes;
 
     public ThemeLibraryScreen(Screen parent, Runnable onApplied) {
         super(Component.translatable("keyset.themes_title"));
@@ -62,10 +66,11 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         KeysetClient.ensureLoaded();
         clearWidgets();
         rowButtons.clear();
-        loadThemes(true);
+        if (!reuseThemes) loadThemes(true);
+        relayoutPending = false;
 
         panelWidth = Math.max(1, Math.min(560, width - 16));
-        panelHeight = Math.max(1, Math.min(430, height - 16));
+        panelHeight = fittedPanelHeight();
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
         innerX = panelX + 12;
@@ -77,6 +82,11 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         nameInputY = panelY + 33 + ((PRESETS.size() + 1) / 2) * 21 + 3;
         listTop = nameInputY + 23;
         listBottom = statusY - 5;
+        if (listBottom - listTop < ROW_HEIGHT - 2) {
+            // Very short windows: move the status line down so it clears the single theme row.
+            statusY = transferY2 - 9;
+            listBottom = statusY - 1;
+        }
         capacity = Math.max(1, (listBottom - listTop) / ROW_HEIGHT);
         scroll = clampScroll(scroll);
 
@@ -85,6 +95,14 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         initThemeRows();
         initFooter();
         refreshRows();
+    }
+
+    /** Fits the card to the theme list (at least three rows), within the window and the design maximum. */
+    private int fittedPanelHeight() {
+        // Everything above the list: heading, preset rows and the name editor.
+        int top = 33 + ((PRESETS.size() + 1) / 2) * 21 + 3 + 23;
+        int content = top + 94 + Math.max(3, themes.size()) * ROW_HEIGHT;
+        return Math.max(1, Math.min(Math.min(430, height - 16), content));
     }
 
     private void initPresets() {
@@ -103,6 +121,8 @@ public final class ThemeLibraryScreen extends ScaledScreen {
                     KeysetWidgets.ButtonStyle.TAB);
             presetButtons[index].setTooltip(Tooltip.create(Component.translatable(preset.translationKey())));
             presetButtons[index].setSelected(preset.matches(KeysetClient.appearance()));
+            presetButtons[index].setSwatches(preset.accentColor(), preset.panelColor(), preset.boundKeyColor(),
+                    preset.conflictKeyColor(), preset.unboundKeyColor());
         }
     }
 
@@ -120,7 +140,8 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         nameBox.setBordered(false);
         nameBox.setMaxLength(64);
         nameBox.setTextColor(UiTheme.text());
-        nameBox.setHint(Component.translatable("keyset.themes_name_hint"));
+        nameBox.setHint(Component.translatable("keyset.themes_name_hint")
+                .withStyle(style -> style.withColor(UiTheme.muted() & 0xFFFFFF)));
         nameBox.setTooltip(Tooltip.create(Component.translatable("keyset.themes_name_hint")));
         nameBox.setValue(nameDraft);
         nameBox.setResponder(value -> {
@@ -138,7 +159,8 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         for (int slot = 0; slot < capacity; slot++) {
             int row = slot;
             ThemeRowButton button = addRenderableWidget(new ThemeRowButton(
-                    innerX, listTop + slot * ROW_HEIGHT, innerWidth, ROW_HEIGHT - 2,
+                    innerX, listTop + slot * ROW_HEIGHT, innerWidth,
+                    Math.max(1, Math.min(ROW_HEIGHT - 2, statusY - listTop - 1)),
                     ignored -> selectThemeAt(row)));
             rowButtons.add(button);
         }
@@ -221,6 +243,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
             }
             SavedTheme theme = themes.get(index);
             button.setTheme(theme);
+            button.zebra = index % 2 == 0 ? PixelPainter.Zebra.EVEN : PixelPainter.Zebra.ODD;
             button.setSelected(theme.id().equals(selectedId));
             button.setTooltip(Tooltip.create(themeTooltip(theme)));
             button.setTooltipDelay(java.time.Duration.ofMillis(500));
@@ -421,6 +444,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
 
     private boolean reloadThemes() {
         boolean loaded = loadThemes(true);
+        if (panelHeight != fittedPanelHeight()) relayoutPending = true;
         ensureVisible(selectedId);
         refreshRows();
         return loaded;
@@ -515,21 +539,21 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_presets_label"),
                 innerX, panelY + 22, innerWidth, UiTheme.muted());
         graphics.fill(innerX, listTop - 3, innerX + innerWidth, listTop - 2, UiTheme.border());
-        graphics.fill(nameInputX, nameInputY, nameInputX + nameInputWidth, nameInputY + 20,
-                UiTheme.widgetSurface(UiTheme.control()));
-        graphics.outline(nameInputX, nameInputY, nameInputWidth, 20,
-                nameBox != null && nameBox.isFocused() ? UiTheme.accent() : UiTheme.border());
-        if (themes.isEmpty() && listBottom - listTop >= 20) {
-            KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.themes_empty"),
-                    innerX + 5, listTop + 6, Math.max(1, innerWidth - 10), UiTheme.muted());
+        PixelPainter.textField(graphics::fill, nameInputX, nameInputY, nameInputWidth, 20,
+                UiTheme.currentPalette(), nameBox != null && nameBox.isFocused());
+        if (themes.isEmpty() && listBottom - listTop >= font.lineHeight) {
+            Component empty = Component.translatable("keyset.themes_empty");
+            int emptyWidth = Math.min(font.width(empty), Math.max(1, innerWidth - 10));
+            KeysetWidgets.drawText(graphics, font, empty, innerX + (innerWidth - emptyWidth) / 2,
+                    listTop + (listBottom - listTop - font.lineHeight) / 2, emptyWidth, UiTheme.muted());
         }
         if (themes.size() > capacity) {
-            int trackHeight = capacity * ROW_HEIGHT - 2;
+            int trackHeight = Math.min(capacity * ROW_HEIGHT - 2, listBottom - listTop);
             int thumbHeight = Math.max(12, trackHeight * capacity / themes.size());
             int thumbY = listTop + (trackHeight - thumbHeight) * scroll / (themes.size() - capacity);
             int trackX = panelX + panelWidth - 6;
-            graphics.fill(trackX, listTop, trackX + 2, listTop + trackHeight, UiTheme.border());
-            graphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, UiTheme.muted());
+            PixelPainter.scrollbar(graphics::fill, trackX, listTop, 2, trackHeight, thumbY, thumbHeight,
+                    UiTheme.currentPalette(), false);
         }
         KeysetWidgets.drawText(graphics, font, statusMessage != null ? statusMessage
                         : Component.translatable("keyset.themes_transfer_hint"), innerX, statusY,
@@ -542,8 +566,21 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         super.tick();
         if (ResourcePackThemes.snapshot().revision() != resourceRevision) {
             loadThemes(true);
-            refreshRows();
+            if (panelHeight != fittedPanelHeight()) relayoutPending = true;
+            else refreshRows();
         }
+        if (relayoutPending) relayout();
+    }
+
+    /** Rebuilds the widgets around the themes already in memory. */
+    private void relayout() {
+        boolean typing = nameBox != null && nameBox.isFocused();
+        reuseThemes = true;
+        try { rebuildWidgets(); } finally { reuseThemes = false; }
+        // The rebuild focuses the first preset for keyboard users, where one more Enter would apply it.
+        setFocused(typing ? nameBox : null);
+        ensureVisible(selectedId);
+        refreshRows();
     }
 
     @Override
@@ -554,6 +591,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
     private final class ThemeRowButton extends Button {
         private SavedTheme theme;
         private boolean selected;
+        private PixelPainter.Zebra zebra = PixelPainter.Zebra.EVEN;
 
         private ThemeRowButton(int x, int y, int width, int height, Button.OnPress onPress) {
             super(x, y, width, height, Component.empty(), onPress, DEFAULT_NARRATION);
@@ -573,12 +611,9 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             if (theme == null) return;
             int x = getX(), y = getY(), width = getWidth(), height = getHeight();
-            boolean hover = isHoveredOrFocused() && active;
-            if (selected || hover) graphics.fill(x, y, x + width, y + height,
-                    selected ? UiTheme.selected() : UiTheme.control());
-            graphics.fill(x + 5, y + height - 1, x + width - 5, y + height,
-                    selected ? UiTheme.accent() : hover ? UiTheme.border() : UiTheme.row());
-            if (active && isFocused()) graphics.outline(x, y, width, height, UiTheme.text());
+            var palette = UiTheme.currentPalette();
+            PixelPainter.Label look = PixelPainter.listRow(graphics::fill, x, y, width, height, palette, zebra,
+                    active && isHovered(), selected, active && isFocused());
 
             int chipSize = 13;
             int chipGap = 3;
@@ -590,17 +625,15 @@ public final class ThemeLibraryScreen extends ScaledScreen {
             if (font.width(name) > nameWidth) {
                 name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
             }
-            int textColor = selected ? UiTheme.accentText() : UiTheme.text();
-            graphics.text(font, name, x + 6, y + (height - font.lineHeight) / 2, textColor, false);
+            graphics.text(font, name, x + 6, y + look.dy(), look.color(), false);
             graphics.text(font, theme.panelOpacity() + "%", opacityX,
                     y + (height - font.lineHeight) / 2, UiTheme.muted(), false);
             int[] colors = {theme.accentColor(), theme.panelColor(), theme.boundKeyColor(),
                     theme.conflictKeyColor(), theme.unboundKeyColor()};
             for (int index = 0; index < colors.length; index++) {
                 int colorX = chipStart + index * (chipSize + chipGap);
-                graphics.fill(colorX, y + (height - chipSize) / 2, colorX + chipSize,
-                        y + (height + chipSize) / 2, 0xFF000000 | colors[index]);
-                graphics.outline(colorX, y + (height - chipSize) / 2, chipSize, chipSize, UiTheme.border());
+                PixelPainter.swatch(graphics::fill, colorX, y + (height - chipSize) / 2, chipSize,
+                        colors[index], palette);
             }
         }
     }

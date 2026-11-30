@@ -516,6 +516,8 @@ public final class KeysetClient {
         return external == null ? platform.defaults(mapping) : external.defaults();
     }
     public static boolean isDefault(KeyMapping mapping) { return binding(mapping).equals(defaults(mapping)); }
+    /** Same check against an already read assignment, so callers holding a snapshot skip the live read. */
+    public static boolean isDefault(KeyMapping mapping, Binding current) { return current.equals(defaults(mapping)); }
 
     public static Component bindingLabel(Binding binding) {
         return displayBinding(binding);

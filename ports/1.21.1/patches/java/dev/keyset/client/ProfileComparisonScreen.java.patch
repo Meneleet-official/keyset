@@ -21,7 +21,7 @@
          } catch (IOException | IllegalArgumentException exception) {
              statusMessage = KeysetClient.operationError(exception);
              statusIsError = true;
-@@ -300,16 +299,18 @@
+@@ -300,19 +299,21 @@
      }
  
      @Override
@@ -41,22 +41,25 @@
 +        else renderTransparentBackground(graphics); // vanilla dim over the world
          if (refreshModelIfChanged()) init();
  
+         // Header and footer bands, so no text or ghost button sits on the bare world.
+         graphics.fill(0, 0, width, 48, UiTheme.panel());
+         graphics.fill(0, height - 48, width, height, UiTheme.panel());
          KeysetWidgets.drawCard(graphics, panelX, 48, panelWidth, Math.max(1, height - 96));
--        graphics.text(font, Component.translatable("keyset.compare_title"), 18, 17, 0xFFFFFFFF);
-+        graphics.drawString(font, Component.translatable("keyset.compare_title"), 18, 17, 0xFFFFFFFF);
+-        graphics.text(font, Component.translatable("keyset.compare_title"), 18, 17, UiTheme.text(), false);
++        graphics.drawString(font, Component.translatable("keyset.compare_title"), 18, 17, UiTheme.text(), false);
          int summaryX = Math.max(150, width - 225);
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_summary",
              differences.size(), selectedActionIds.size()), summaryX, 20,
-@@ -357,7 +358,7 @@
+@@ -360,7 +361,7 @@
              KeysetWidgets.drawText(graphics, font, statusMessage, 18, height - 27,
-                 Math.max(1, applyButton.getX() - 24), statusIsError ? 0xFFFF8A8A : 0xFFB2B7B5);
+                 Math.max(1, applyButton.getX() - 24), statusIsError ? UiTheme.red() : UiTheme.muted());
          }
 -        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 +        super.render(graphics, mouseX, mouseY, partialTick);
      }
  
      @Override
-@@ -374,17 +375,17 @@
+@@ -377,17 +378,17 @@
      }
  
      @Override

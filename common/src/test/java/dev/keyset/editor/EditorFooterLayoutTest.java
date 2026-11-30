@@ -22,4 +22,17 @@ class EditorFooterLayoutTest {
         }
         assertTrue(EditorFooterLayout.forWidth(240).actionWidth() < 36, "Narrow panels use compact action buttons");
     }
+
+    @Test
+    void doneIsSetApartFromResetAllByAWiderGap() {
+        var narrow = EditorFooterLayout.forWidth(240);
+        assertEquals(18, narrow.actionWidth());
+        assertEquals(46, narrow.undoX());
+        for (int width = 240; width < 1220; width++) {
+            var footer = EditorFooterLayout.forWidth(width);
+            assertEquals(footer.doneX(), footer.resetAllX() + footer.resetAllWidth() + 14);
+            assertEquals(footer.resetAllX(), footer.undoX() + footer.undoWidth() + 6);
+            assertTrue(footer.resetX() + footer.actionWidth() < footer.undoX(), "width " + width);
+        }
+    }
 }

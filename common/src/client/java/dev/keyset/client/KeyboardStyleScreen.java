@@ -5,6 +5,7 @@ import dev.keyset.editor.KeyboardDiagramLayout;
 import dev.keyset.editor.KeyboardKeyNames;
 import dev.keyset.editor.KeyboardLayouts;
 import dev.keyset.editor.KeycapPainter;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.KeyLegendMode;
 import dev.keyset.profile.KeyboardBottomRow;
 import dev.keyset.profile.KeyboardFormFactor;
@@ -369,8 +370,7 @@ public final class KeyboardStyleScreen extends ScaledScreen {
                 int track = rowCapacity * ROW_STEP - 2;
                 int thumb = Math.max(14, track * rowCapacity / GROUPS.size());
                 int thumbY = contentTop + (track - thumb) * scroll / Math.max(1, GROUPS.size() - rowCapacity);
-                graphics.fill(right + 3, contentTop, right + 6, contentTop + track, 0x90000000);
-                graphics.fill(right + 3, thumbY, right + 6, thumbY + thumb, UiTheme.muted());
+                PixelPainter.scrollbar(graphics::fill, right + 3, contentTop, 3, track, thumbY, thumb, palette, false);
             }
         } else {
             KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.bottom_hint"), left,
@@ -404,7 +404,7 @@ public final class KeyboardStyleScreen extends ScaledScreen {
                 isFocused(), false);
             KeycapPainter.draw(graphics::fill, getX(), getY(), getWidth(), getHeight(), UiTheme.currentPalette(), state);
             KeycapRenderer.drawKey(graphics, Minecraft.getInstance().font, input, label,
-                KeycapPainter.faceBounds(getX(), getY(), getWidth(), getHeight()),
+                KeycapPainter.faceBounds(getX(), getY(), getWidth(), getHeight(), state.selected()),
                 KeycapPainter.labelColor(UiTheme.currentPalette(), state), .2f,
                 KeysetClient.appearance().keyboardPresentation());
         }

@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/ThemeLibraryScreen.java
 +++ b/dev/keyset/client/ThemeLibraryScreen.java
-@@ -18,7 +18,7 @@
+@@ -19,7 +19,7 @@
  import java.util.Objects;
  import java.util.Set;
  import java.util.UUID;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -271,7 +271,7 @@
+@@ -294,7 +294,7 @@
          try {
              KeysetClient.applySavedTheme(SavedTheme.capture("preset", preset.applyTo(KeysetClient.appearance())));
              onApplied.run();
@@ -18,7 +18,7 @@
          } catch (IOException | RuntimeException failure) {
              setError(failure);
          }
-@@ -285,7 +285,7 @@
+@@ -308,7 +308,7 @@
              if (source != null) KeysetClient.applyResourceTheme(source.resourceId(), source.theme());
              else KeysetClient.applySavedTheme(theme);
              onApplied.run();
@@ -27,7 +27,7 @@
          } catch (IOException | RuntimeException failure) {
              setError(failure);
          }
-@@ -399,8 +399,8 @@
+@@ -422,8 +422,8 @@
              } catch (IOException | RuntimeException failure) { setError(failure); }
              return;
          }
@@ -38,7 +38,7 @@
              if (confirmed) deleteTheme(theme);
          }, Component.translatable("keyset.themes_delete_title"),
                  Component.translatable("keyset.themes_delete_prompt", theme.name()),
-@@ -509,7 +509,14 @@
+@@ -533,7 +533,14 @@
      }
  
      @Override
@@ -54,16 +54,7 @@
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 9, innerWidth, UiTheme.text());
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_presets_label"),
-@@ -517,7 +524,7 @@
-         graphics.fill(innerX, listTop - 3, innerX + innerWidth, listTop - 2, UiTheme.border());
-         graphics.fill(nameInputX, nameInputY, nameInputX + nameInputWidth, nameInputY + 20,
-                 UiTheme.widgetSurface(UiTheme.control()));
--        graphics.outline(nameInputX, nameInputY, nameInputWidth, 20,
-+        graphics.renderOutline(nameInputX, nameInputY, nameInputWidth, 20,
-                 nameBox != null && nameBox.isFocused() ? UiTheme.accent() : UiTheme.border());
-         if (themes.isEmpty() && listBottom - listTop >= 20) {
-             KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.themes_empty"),
-@@ -534,7 +541,7 @@
+@@ -558,7 +565,7 @@
          KeysetWidgets.drawText(graphics, font, statusMessage != null ? statusMessage
                          : Component.translatable("keyset.themes_transfer_hint"), innerX, statusY,
                  innerWidth, statusMessage == null ? UiTheme.muted() : statusIsError ? UiTheme.red() : UiTheme.accentText());
@@ -72,7 +63,7 @@
      }
  
      @Override
-@@ -548,7 +555,7 @@
+@@ -584,7 +591,7 @@
  
      @Override
      public void onClose() {
@@ -81,7 +72,7 @@
      }
  
      private final class ThemeRowButton extends Button {
-@@ -570,7 +577,7 @@
+@@ -607,7 +614,7 @@
          }
  
          @Override
@@ -89,33 +80,15 @@
 +        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              if (theme == null) return;
              int x = getX(), y = getY(), width = getWidth(), height = getHeight();
-             boolean hover = isHoveredOrFocused() && active;
-@@ -578,7 +585,7 @@
-                     selected ? UiTheme.selected() : UiTheme.control());
-             graphics.fill(x + 5, y + height - 1, x + width - 5, y + height,
-                     selected ? UiTheme.accent() : hover ? UiTheme.border() : UiTheme.row());
--            if (active && isFocused()) graphics.outline(x, y, width, height, UiTheme.text());
-+            if (active && isFocused()) graphics.renderOutline(x, y, width, height, UiTheme.text());
- 
-             int chipSize = 13;
-             int chipGap = 3;
-@@ -591,8 +598,8 @@
+             var palette = UiTheme.currentPalette();
+@@ -624,8 +631,8 @@
+             if (font.width(name) > nameWidth) {
                  name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
              }
-             int textColor = selected ? UiTheme.accentText() : UiTheme.text();
--            graphics.text(font, name, x + 6, y + (height - font.lineHeight) / 2, textColor, false);
+-            graphics.text(font, name, x + 6, y + look.dy(), look.color(), false);
 -            graphics.text(font, theme.panelOpacity() + "%", opacityX,
-+            graphics.drawString(font, name, x + 6, y + (height - font.lineHeight) / 2, textColor, false);
++            graphics.drawString(font, name, x + 6, y + look.dy(), look.color(), false);
 +            graphics.drawString(font, theme.panelOpacity() + "%", opacityX,
                      y + (height - font.lineHeight) / 2, UiTheme.muted(), false);
              int[] colors = {theme.accentColor(), theme.panelColor(), theme.boundKeyColor(),
                      theme.conflictKeyColor(), theme.unboundKeyColor()};
-@@ -600,7 +607,7 @@
-                 int colorX = chipStart + index * (chipSize + chipGap);
-                 graphics.fill(colorX, y + (height - chipSize) / 2, colorX + chipSize,
-                         y + (height + chipSize) / 2, 0xFF000000 | colors[index]);
--                graphics.outline(colorX, y + (height - chipSize) / 2, chipSize, chipSize, UiTheme.border());
-+                graphics.renderOutline(colorX, y + (height - chipSize) / 2, chipSize, chipSize, UiTheme.border());
-             }
-         }
-     }

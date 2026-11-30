@@ -1,3 +1,35 @@
+# 1.4.0 - keyboard style
+
+- One visual style: flat panels, and buttons and bindings are keycaps shaped like the keys on the on-screen keyboard. The mouse buttons are drawn the same way; the small controls at the side of a row are plain icons.
+- Selected tabs and keys look pressed and carry an accent strip; conflicting keys have a red face and a corner mark.
+- New pixel-art icons for add, rename, delete, undo, reset, close, arrows, warning and automatic layout.
+- Text fields, including the category search, use one flat style.
+- Unbound actions are dimmed.
+- Row controls appear on hover, including the conflict button.
+- Each changed binding has its own reset button.
+- Hovering an action highlights its keys.
+- The Conflicts and Unbound filters show counts.
+- Reset all is separated from Close.
+- Theme presets show color swatches, and the themes window fits its list.
+- Larger personalization and color previews.
+- Better readability on the light Paper theme.
+
+# 1.4.0 - клавиатурный стиль
+
+- Единый стиль: плоские панели, а кнопки и назначения — клавиши той же формы, что на экранной клавиатуре. Кнопки мыши нарисованы так же; маленькие кнопки сбоку строк — простые значки.
+- Выбранные вкладки и клавиши выглядят нажатыми и отмечены акцентной полосой; у клавиш с конфликтом красная поверхность и метка в углу.
+- Новые пиксельные значки: добавить, переименовать, удалить, отменить, сбросить, закрыть, стрелки, предупреждение и авторазмещение.
+- Поля ввода, включая поиск по категориям, оформлены одинаково.
+- Действия без назначения приглушены.
+- Кнопки строк, включая кнопку конфликта, появляются при наведении.
+- У каждого изменённого назначения есть своя кнопка сброса.
+- Наведение на действие подсвечивает его клавиши.
+- Фильтры «Конфликты» и «Без назначения» показывают количество.
+- «Сбросить всё» отделено от «Закрыть».
+- Готовые темы показывают цветовые образцы; окно тем подгоняется под свой список.
+- Крупнее предпросмотр персонализации и цветов.
+- Лучше читается светлая тема Paper.
+
 # 1.3.0 - interface rework
 
 - The interface picks its own size from the window, independent of Minecraft's GUI scale. Choose Auto, Smaller, Larger or Game under Style -> Interface size.

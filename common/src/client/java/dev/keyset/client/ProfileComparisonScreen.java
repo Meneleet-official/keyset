@@ -308,14 +308,17 @@ public final class ProfileComparisonScreen extends ScaledScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (refreshModelIfChanged()) init();
 
+        // Header and footer bands, so no text or ghost button sits on the bare world.
+        graphics.fill(0, 0, width, 48, UiTheme.panel());
+        graphics.fill(0, height - 48, width, height, UiTheme.panel());
         KeysetWidgets.drawCard(graphics, panelX, 48, panelWidth, Math.max(1, height - 96));
-        graphics.text(font, Component.translatable("keyset.compare_title"), 18, 17, 0xFFFFFFFF);
+        graphics.text(font, Component.translatable("keyset.compare_title"), 18, 17, UiTheme.text(), false);
         int summaryX = Math.max(150, width - 225);
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_summary",
             differences.size(), selectedActionIds.size()), summaryX, 20,
-            Math.max(1, width - 18 - summaryX), 0xFFB2B7B5);
+            Math.max(1, width - 18 - summaryX), UiTheme.muted());
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_hint"), 18, 34,
-            Math.max(1, width - 36), 0xFFB2B7B5);
+            Math.max(1, width - 36), UiTheme.muted());
 
         int targetLabelX = panelX + 18 + Math.max(70, (panelWidth - 42) / 2) + 10;
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_source_label"),
@@ -355,7 +358,7 @@ public final class ProfileComparisonScreen extends ScaledScreen {
         }
         if (statusMessage != null) {
             KeysetWidgets.drawText(graphics, font, statusMessage, 18, height - 27,
-                Math.max(1, applyButton.getX() - 24), statusIsError ? 0xFFFF8A8A : 0xFFB2B7B5);
+                Math.max(1, applyButton.getX() - 24), statusIsError ? UiTheme.red() : UiTheme.muted());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

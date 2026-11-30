@@ -47,14 +47,11 @@ public final class MouseDiagramPainter {
     private static void shellSurface(Canvas canvas, Shape shape, Rect body, AppearancePalette palette) {
         int face = shellFace(palette);
         int edge = opaque(mix(face, shellInk(palette), .30));
-        MouseContours.fill(canvas, shape, translated(body, 0, 1), 0x65000000);
+        MouseContours.fill(canvas, shape, translated(body, 0, 1), palette.keyShadow());
         MouseContours.fill(canvas, shape, body, edge);
-        MouseContours.fill(canvas, shape, inset(body, 2), face);
-        // A short hard pixel highlight gives the shell depth without a soft gradient.
-        if (shape != Shape.SIDE_BODY) {
-            Rect highlight = relative(body, .38, .015, .24, .018);
-            MouseContours.fill(canvas, shape, highlight, opaque(mix(face, shellInk(palette), .2)));
-        }
+        // The same layers as a keycap: outline, darker front and a top face that stops short of the bottom.
+        MouseContours.fill(canvas, shape, inset(body, 1), opaque(mix(face, 0x000000, .28)));
+        MouseContours.fill(canvas, shape, top(body, 4), face);
     }
 
     public static void button(Canvas canvas, Control control, Rect bounds, AppearancePalette palette, State state) {
@@ -74,23 +71,24 @@ public final class MouseDiagramPainter {
             default -> throw new IllegalStateException("Unexpected control");
         };
         int edge = state.selected() || state.focused() ? palette.text()
-            : state.hovered() ? opaque(mix(colors.edge(), palette.text(), .35)) : colors.edge();
-        boolean sideButton = control == Control.SIDE4 || control == Control.SIDE5;
-        MouseContours.fill(canvas, shape, translated(bounds, 0, 1), opaque(mix(colors.face(), 0x000000, .65)));
-        if (sideButton) {
-            // Neutral outer rim separates the raised key from the shell in every binding state.
-            int rim = opaque(mix(shellFace(palette), shellInk(palette),
-                state.hovered() || state.selected() || state.focused() ? .85 : .58));
-            MouseContours.fill(canvas, shape, bounds, rim);
-            MouseContours.fill(canvas, shape, inset(bounds, 1), edge);
-        } else MouseContours.fill(canvas, shape, bounds, edge);
-        Rect face = inset(bounds, control == Control.MIDDLE ? 1 : 2);
+            : state.hovered() ? opaque(mix(colors.edge(), palette.text(), .45)) : colors.edge();
+        int base = opaque(mix(colors.face(), 0x000000, .28));
+        MouseContours.fill(canvas, shape, translated(bounds, 0, 1), palette.keyShadow());
+        MouseContours.fill(canvas, shape, bounds, edge);
+        MouseContours.fill(canvas, shape, inset(bounds, 1), base);
+        boolean small = bounds.height() < 14 || control == Control.MIDDLE;
+        Rect face = top(bounds, small ? 3 : 4);
+        if (state.selected() && bounds.height() >= 12) {
+            // A pressed plate loses its top row, exactly like a pressed key.
+            face = new Rect(face.x(), face.y() + 1, face.width(), Math.max(1, face.height() - 1));
+        }
         MouseContours.fill(canvas, shape, face, colors.face());
-        if (sideButton && bounds.width() >= 8 && bounds.height() >= 8) {
-            canvas.fill(face.x(), face.y(), face.right(), face.y() + 1,
-                opaque(mix(colors.face(), palette.text(), .22)));
-            canvas.fill(face.x(), bounds.bottom() - 2, face.right(), bounds.bottom() - 1,
-                opaque(mix(colors.face(), 0, .45)));
+        if (face.width() >= 6 && face.height() >= 6) {
+            canvas.fill(face.x() + 1, face.y(), face.right() - 1, face.y() + 1,
+                opaque(mix(colors.face(), palette.text(), .16)));
+        }
+        if ((state.assigned() || state.conflict() || state.selected()) && bounds.width() > 6 && bounds.height() > 8) {
+            canvas.fill(bounds.x() + 3, bounds.bottom() - 3, bounds.right() - 3, bounds.bottom() - 2, colors.edge());
         }
         if (control == Control.MIDDLE) {
             int rib = opaque(mix(colors.face(), labelColor(control, palette, state), .32));
@@ -129,15 +127,16 @@ public final class MouseDiagramPainter {
             >= AppearancePalette.contrastRatio(shellFace(palette), 0) ? 0xFFFFFF : 0;
     }
 
-    private static Rect relative(Rect rect, double x, double y, double width, double height) {
-        return new Rect(rect.x() + (int) Math.round(rect.width() * x),
-            rect.y() + (int) Math.round(rect.height() * y),
-            Math.max(1, (int) Math.round(rect.width() * width)),
-            Math.max(1, (int) Math.round(rect.height() * height)));
-    }
     private static Rect inset(Rect rect, int amount) {
         if (rect.width() <= amount * 2 || rect.height() <= amount * 2) return rect;
         return new Rect(rect.x() + amount, rect.y() + amount, rect.width() - amount * 2, rect.height() - amount * 2);
+    }
+    /** The top face of a shape: inset two pixels, with {@code depth} extra pixels of front left below. */
+    private static Rect top(Rect rect, int depth) {
+        Rect face = inset(rect, 2);
+        int lower = depth - 2;
+        if (face.height() <= lower) return face;
+        return new Rect(face.x(), face.y(), face.width(), face.height() - lower);
     }
     private static Rect translated(Rect rect, int x, int y) {
         return new Rect(rect.x() + x, rect.y() + y, rect.width(), rect.height());

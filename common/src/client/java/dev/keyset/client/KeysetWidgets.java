@@ -1,5 +1,8 @@
 package dev.keyset.client;
 
+import dev.keyset.editor.KeycapPainter;
+import dev.keyset.editor.PixelPainter;
+import dev.keyset.profile.AppearancePalette;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,7 +37,6 @@ public final class KeysetWidgets {
     public static void drawCard(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         if (width <= 0 || height <= 0) return;
         graphics.fill(x, y, x + width, y + height, UiTheme.panel());
-        graphics.fill(x, y, x + width, y + 1, UiTheme.border());
     }
 
     public static void drawText(GuiGraphicsExtractor graphics, Font font, Component text,
@@ -46,11 +48,16 @@ public final class KeysetWidgets {
         graphics.text(font, value, x, y, color, false);
     }
 
-    public enum ButtonStyle { ACTION, PRIMARY, TAB, QUIET, ROW, BINDING, LIST }
+    public enum ButtonStyle { ACTION, PRIMARY, TAB, QUIET, ROW, BINDING, LIST, DANGER }
+
+    private static final int SWATCH_SIZE = 7;
+    private static final int SWATCH_GAP = 2;
 
     public static final class FlatButton extends Button {
         private final ButtonStyle style;
         private boolean selected;
+        private PixelPainter.Icon icon;
+        private int[] swatches;
 
         private FlatButton(int x, int y, int width, int height, Component message,
                            OnPress onPress, ButtonStyle style) {
@@ -62,46 +69,60 @@ public final class KeysetWidgets {
             this.selected = selected;
         }
 
+        /** Draws the icon instead of the message, which still serves narration and tooltips. */
+        public void setIcon(PixelPainter.Icon icon) {
+            this.icon = icon;
+        }
+
+        /** Data colors shown at the right end; the label then moves to the left. */
+        public void setSwatches(int... rgb) {
+            this.swatches = rgb == null ? null : rgb.clone();
+        }
+
         @Override
         protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            boolean hover = isHoveredOrFocused() && active;
             int x = getX(), y = getY(), width = getWidth(), height = getHeight();
-            int color = !active ? (UiTheme.text() & 0x00FFFFFF) | 0x70000000
-                : selected ? UiTheme.accentText() : UiTheme.text();
-            if (style == ButtonStyle.ROW) {
-                if (selected || hover) {
-                    graphics.fill(x, y, x + width, y + height, selected ? UiTheme.selected() : UiTheme.control());
-                }
-                graphics.fill(x + 5, y + height - 1, x + width - 5, y + height,
-                    selected ? UiTheme.accent() : hover ? UiTheme.border() : UiTheme.row());
-                if (selected) color = UiTheme.accentText();
-                else if (!hover) color = UiTheme.muted();
-            } else {
-                int fill = selected ? UiTheme.selected() : hover ? UiTheme.hover() : UiTheme.control();
-                if (style == ButtonStyle.BINDING && !selected) fill = hover ? UiTheme.hover() : UiTheme.row();
-                if (!active) fill = 0x40000000;
-                fill = UiTheme.widgetSurface(fill);
-                if (style != ButtonStyle.LIST || hover || selected || UiTheme.text() == 0xFF000000) {
-                    graphics.fill(x, y, x + width, y + height, fill);
-                }
-                if (style == ButtonStyle.BINDING) {
-                    graphics.fill(x, y + height - 1, x + width, y + height, UiTheme.keyShadow());
-                }
-                if (active && (selected || style == ButtonStyle.PRIMARY)) {
-                    graphics.fill(x, y + height - 2, x + width, y + height, UiTheme.accent());
-                }
+            AppearancePalette palette = UiTheme.currentPalette();
+            PixelPainter.Label look = paint(graphics::fill, palette, x, y, width, height);
+            if (icon != null) {
+                PixelPainter.iconCentered(graphics::fill, icon, x, y, width, height, look.color());
+                return;
             }
-            if (active && isFocused()) graphics.outline(x, y, width, height, UiTheme.text());
+            int swatchesWidth = swatches == null || swatches.length == 0 ? 0
+                : swatches.length * (SWATCH_SIZE + SWATCH_GAP) - SWATCH_GAP;
+            for (int i = 0; swatchesWidth > 0 && i < swatches.length; i++) {
+                PixelPainter.swatch(graphics::fill, x + width - 6 - swatchesWidth + i * (SWATCH_SIZE + SWATCH_GAP),
+                    y + (height - SWATCH_SIZE) / 2, SWATCH_SIZE, swatches[i], palette);
+            }
 
             Font font = Minecraft.getInstance().font;
-            int available = Math.max(1, width - 10);
+            int available = Math.max(1, swatchesWidth > 0 ? width - swatchesWidth - 16 : width - 10);
             String label = getMessage().getString();
             if (font.width(label) > available) {
                 label = font.plainSubstrByWidth(label, Math.max(1, available - font.width("…"))) + "…";
             }
-            int textX = style == ButtonStyle.ROW ? x + 6 : x + (width - font.width(label)) / 2;
-            int textY = y + (height - font.lineHeight) / 2;
-            graphics.text(font, label, textX, textY, color, false);
+            int textX = style == ButtonStyle.ROW || swatchesWidth > 0 ? x + 6 : x + (width - font.width(label)) / 2;
+            graphics.text(font, label, textX, y + look.dy(), look.color(), false);
+        }
+
+        private PixelPainter.Label paint(KeycapPainter.Canvas canvas, AppearancePalette palette,
+                                         int x, int y, int width, int height) {
+            boolean hover = isHovered(), focused = isFocused();
+            if (style == ButtonStyle.BINDING) {
+                return PixelPainter.binding(canvas, x, y, width, height, palette,
+                    hover, selected, active, focused, false, false);
+            }
+            if (style == ButtonStyle.ROW) {
+                // No zebra here: the screen behind a ROW button already draws the row stripe.
+                PixelPainter.Label row = PixelPainter.listRow(canvas, x, y, width, height, palette,
+                    PixelPainter.Zebra.NONE, active && (hover || focused), active && selected, active && focused);
+                int color = !active ? palette.disabledText()
+                    : selected || hover || focused ? row.color() : palette.muted();
+                return new PixelPainter.Label(color, row.dy());
+            }
+            // Every remaining style shares its name with a painter recipe.
+            return PixelPainter.button(canvas, x, y, width, height, palette,
+                PixelPainter.Kind.valueOf(style.name()), hover, selected, active, focused);
         }
     }
 }

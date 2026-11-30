@@ -26,6 +26,20 @@ public final class AppearancePalette {
     private final KeyColors unboundKeys;
     private final KeyColors neutralKeys;
     private final int accentText;
+    private final int controlSurface;
+    private final int face;
+    private final int faceHover;
+    private final int faceSelected;
+    private final int faceDisabled;
+    private final int accentBar;
+    private final int rule;
+    private final int sink;
+    private final int disabledText;
+    private final int primaryFace;
+    private final int primaryHover;
+    private final int primaryText;
+    private final int dangerFace;
+    private final boolean lightPanel;
 
     private AppearancePalette(UiAppearance appearance) {
         this.appearance = appearance;
@@ -50,7 +64,9 @@ public final class AppearancePalette {
                 mix(effectiveSurface, appearance.accentColor(), 0.08), text, 0x30);
         rowAlternate = readableOverlay(effectiveSurface,
                 mix(effectiveSurface, appearance.accentColor(), 0.05), text, 0x1A);
-        keyShadow = argb(0xD6, mix(effectiveSurface, 0x000000, 0.72));
+        // A light panel colour must stay light on screen, even when low opacity calls for white text.
+        lightPanel = (contrastText(appearance.panelColor()) & 0xFFFFFF) == 0x000000;
+        keyShadow = argb(lightPanel ? 0x60 : 0xD6, mix(effectiveSurface, 0x000000, 0.72));
         keyFace = readableOverlay(effectiveSurface,
                 mix(effectiveSurface, appearance.accentColor(), 0.12), text, 0xE0);
         keyEdge = opaque(mix(effectiveSurface, appearance.accentColor(), 0.64));
@@ -63,6 +79,28 @@ public final class AppearancePalette {
 
         int selectedSurface = composite(effectiveSurface, selected & 0xFFFFFF, alpha(selected) / 255.0);
         accentText = contrastText(selectedSurface);
+
+        controlSurface = keycapSurface(control);
+        face = ensure(mix(controlSurface, text, .07), text, MIN_TEXT_CONTRAST);
+        faceHover = ensure(mix(face, appearance.accentColor(), .14), text, MIN_TEXT_CONTRAST);
+        faceSelected = opaque(selectedSurface);
+        // On a light panel a disabled key is a faded light key, not a dark block.
+        faceDisabled = lightPanel ? opaque(mix(neutralKeys.face(), effectiveSurface, .40))
+                : opaque(mix(effectiveSurface, face, .50));
+        accentBar = ensureVs(appearance.accentColor(), effectiveSurface, text, 3.0);
+        rule = opaque(mix(effectiveSurface, text, .22));
+        // There an opaque dark field reads as a black hole, so only shade whatever the panel shows.
+        sink = lightPanel && (text & 0xFFFFFF) == 0xFFFFFF ? argb(0x40, 0x000000)
+                : ensure(mix(effectiveSurface, inverse(text), .35), text, MIN_TEXT_CONTRAST);
+        disabledText = lightPanel ? opaque(mix(faceDisabled, contrastText(faceDisabled), .55))
+                : opaque(mix(effectiveSurface, text, .50));
+        // There the main action takes the accent itself, so it does not read as one more disabled key.
+        primaryFace = lightPanel ? ensure(appearance.accentColor(), contrastText(appearance.accentColor()),
+                MIN_TEXT_CONTRAST) : opaque(mix(face, accentBar, .40));
+        primaryText = contrastText(primaryFace);
+        primaryHover = ensure(mix(primaryFace, lightPanel ? primaryText : text, .10), primaryText,
+                MIN_TEXT_CONTRAST);
+        dangerFace = keycapSurface(conflictHover);
     }
 
     public static AppearancePalette from(UiAppearance appearance) {
@@ -75,7 +113,8 @@ public final class AppearancePalette {
     }
 
     public int panelLight() { return panelLight; }
-    public int border() { return argb(82, mix(appearance.accentColor(), 0xFFFFFF, 0.22)); }
+    /** Same color as {@link #rule()}. */
+    public int border() { return rule; }
     public int text() { return text; }
     public int muted() { return muted; }
     public int accent() { return opaque(appearance.accentColor()); }
@@ -94,6 +133,41 @@ public final class AppearancePalette {
     public int keyFace() { return keyFace; }
     public int keyEdge() { return keyEdge; }
     public int effectiveSurface() { return effectiveSurface; }
+
+    /** Opaque base that button faces are derived from. */
+    public int controlSurface() { return controlSurface; }
+    /** Opaque idle button face. */
+    public int face() { return face; }
+    public int faceHover() { return faceHover; }
+    /** Selected tab and row fill. */
+    public int faceSelected() { return faceSelected; }
+    public int faceDisabled() { return faceDisabled; }
+    /** Accent adjusted to stay visible on the panel: selection bars, field focus rings, hot scroll thumb. */
+    public int accentBar() { return accentBar; }
+    /** Whether the chosen panel colour is light, whatever its opacity. */
+    public boolean lightPanel() { return lightPanel; }
+    /** The accent as a strip across the darker front of a key with this top face. */
+    public int accentStrip(int face) {
+        int front = opaque(mix(face, 0x000000, .28));
+        return ensureVs(appearance.accentColor(), front, contrastText(front), 2.5);
+    }
+    /** One-pixel separators. */
+    public int rule() { return rule; }
+    /** Text-field well, scrollbar track and diagram backing. */
+    public int sink() { return sink; }
+    public int disabledText() { return disabledText; }
+    public int primaryFace() { return primaryFace; }
+    public int primaryHover() { return primaryHover; }
+    /** Label color on both {@link #primaryFace()} and {@link #primaryHover()}. */
+    public int primaryText() { return primaryText; }
+    public int dangerFace() { return dangerFace; }
+    /** Top/left pixel bevel of a face. */
+    public int bevelLight(int faceColor) { return opaque(mix(faceColor, 0xFFFFFF, .24)); }
+    /** Bottom/right pixel bevel of a face. */
+    public int bevelDark(int faceColor) { return opaque(mix(faceColor, 0x000000, .55)); }
+
+    /** Black or white, whichever reads better on the given background. */
+    public static int textOn(int background) { return contrastText(background); }
 
     /** Conflicts always retain their own type color, including keys with several bindings. */
     public KeyColors keyColors(boolean assigned, boolean conflict, boolean unbound) {
@@ -191,6 +265,29 @@ public final class AppearancePalette {
             if (contrastRatio(candidate, surface) >= ratio) return opaque(candidate);
         }
         return opaque(endpoint);
+    }
+
+    /** Mixes the color away from the foreground until the two reach the requested contrast. */
+    private static int ensure(int color, int foreground, double ratio) {
+        int endpoint = inverse(foreground);
+        for (int step = 0; step <= 100; step++) {
+            int candidate = mix(color, endpoint, step / 100.0);
+            if (contrastRatio(candidate, foreground) >= ratio) return opaque(candidate);
+        }
+        return opaque(endpoint);
+    }
+
+    /** Mixes the color toward the text color until it stands out from the background. */
+    private static int ensureVs(int color, int background, int foreground, double ratio) {
+        for (int step = 0; step <= 100; step++) {
+            int candidate = mix(color, foreground, step / 100.0);
+            if (contrastRatio(candidate, background) >= ratio) return opaque(candidate);
+        }
+        return opaque(foreground);
+    }
+
+    private static int inverse(int foreground) {
+        return (foreground & 0xFFFFFF) == 0xFFFFFF ? 0x000000 : 0xFFFFFF;
     }
 
     private static int contrastText(int background) {

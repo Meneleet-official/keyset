@@ -7,6 +7,7 @@ sourceSets.main.java {
 sourceSets.main.resources {
     setSrcDirs(['src/client/resources'])
     include 'assets/keyset/keyboard_layouts.json'
+    include 'assets/keyset/textures/gui/icon/*.png'
 }
 // Validate shipped translations without putting client assets in the pure Java library.
 sourceSets.test.resources {

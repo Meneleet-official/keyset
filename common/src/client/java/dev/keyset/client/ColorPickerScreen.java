@@ -3,6 +3,7 @@ package dev.keyset.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.keyset.editor.ColorSelection;
 import dev.keyset.editor.ColorPickerLayout;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.AppearancePalette;
 import dev.keyset.profile.UiAppearance;
 import java.util.ArrayList;
@@ -227,9 +228,8 @@ public final class ColorPickerScreen extends ScaledScreen {
             drawPreview(graphics, nextX, chipsY, rightX + rightWidth - nextX, chipsHeight, selection.rgb());
             graphics.text(font, ">", rightX + previewWidth + 3, chipsY + (chipsHeight - font.lineHeight) / 2,
                     UiTheme.muted(), false);
-            graphics.fill(innerX, hexY, innerX + leftWidth, hexY + 20, UiTheme.widgetSurface(UiTheme.control()));
-            graphics.outline(innerX, hexY, leftWidth, 20,
-                    invalidHex ? UiTheme.red() : hexBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+            PixelPainter.textField(graphics::fill, innerX, hexY, leftWidth, 20, UiTheme.currentPalette(),
+                    hexBox.isFocused(), invalidHex);
             graphics.text(font, "#", innerX + 5, hexY + 5, UiTheme.muted(), false);
         }
         if (invalidHex) {
@@ -271,8 +271,8 @@ public final class ColorPickerScreen extends ScaledScreen {
             int markerY = getY() + (int) Math.round((1 - selection.brightness()) * (getHeight() - 1));
             graphics.outline(markerX - 3, markerY - 3, 7, 7, 0xFF000000);
             graphics.outline(markerX - 2, markerY - 2, 5, 5, 0xFFFFFFFF);
-            graphics.outline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
-                    isFocused() ? UiTheme.accent() : UiTheme.border());
+            PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
+                    isFocused() ? UiTheme.currentPalette().accentBar() : UiTheme.border());
             handleCursor(graphics);
         }
 
@@ -332,7 +332,10 @@ public final class ColorPickerScreen extends ScaledScreen {
                         getX() + 4 + (i + 1) * trackWidth / steps, getBottom() - 2, 0xFF000000 | rgb);
             }
             drawHandle(graphics, getX() + 4 + (int) Math.round(value * trackWidth), getY() + 1, getHeight() - 2);
-            if (isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
+            if (isFocused()) {
+                PixelPainter.outline4(graphics::fill, getX(), getY(), getWidth(), getHeight(),
+                        UiTheme.currentPalette().accentBar());
+            }
             handleCursor(graphics);
         }
     }
@@ -358,7 +361,7 @@ public final class ColorPickerScreen extends ScaledScreen {
 
         @Override
         public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            graphics.fill(getX(), getY(), getRight(), getBottom(), UiTheme.widgetSurface(UiTheme.control()));
+            graphics.fill(getX(), getY(), getRight(), getBottom(), UiTheme.currentPalette().sink());
             graphics.text(font, label, getX() + 4, getY() + 2, UiTheme.text(), false);
             String number = Integer.toString(selection.channel(shift));
             graphics.text(font, number, getRight() - 4 - font.width(number), getY() + 2, UiTheme.text(), false);
@@ -371,7 +374,10 @@ public final class ColorPickerScreen extends ScaledScreen {
                         getX() + 4 + (i + 1) * trackWidth / steps, getBottom() - 2, 0xFF000000 | rgb);
             }
             drawHandle(graphics, getX() + 4 + (int) Math.round(value * trackWidth), getBottom() - 10, 9);
-            if (isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
+            if (isFocused()) {
+                PixelPainter.outline4(graphics::fill, getX(), getY(), getWidth(), getHeight(),
+                        UiTheme.currentPalette().accentBar());
+            }
             handleCursor(graphics);
         }
     }

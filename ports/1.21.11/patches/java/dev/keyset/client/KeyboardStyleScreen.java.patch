@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/KeyboardStyleScreen.java
 +++ b/dev/keyset/client/KeyboardStyleScreen.java
-@@ -21,7 +21,7 @@
+@@ -22,7 +22,7 @@
  import java.util.Map;
  import java.util.Set;
  import net.minecraft.client.Minecraft;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.Tooltip;
  import net.minecraft.client.gui.screens.Screen;
-@@ -342,7 +342,7 @@
+@@ -343,7 +343,7 @@
      }
  
      @Override

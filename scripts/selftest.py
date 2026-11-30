@@ -1,9 +1,10 @@
 """Launch a development client with the Keyset self-test and report whether every screen rendered.
 
-usage: python scripts/selftest.py <minecraft-version> <fabric|neoforge> [--offline] [--shots]
+usage: python scripts/selftest.py <minecraft-version> <fabric|neoforge> [--offline] [--shots] [--gallery]
 
 With --shots the game also saves a screenshot of each screen in the two sizes of its real window to
-build/selftest-shots/<version>-<loader>/, so the result can be looked at.
+build/selftest-shots/<version>-<loader>/, so the result can be looked at. --gallery does the same but shows the
+screens as a store page would: one large window with set up states.
 
 The game starts with -Dkeyset.selftest=true: once the title screen is up, Keyset opens each of its screens at many
 interface sizes, scrolls them, and exits. The result is read from the game log. This starts a real Minecraft window,
@@ -37,9 +38,12 @@ def main():
     if '--offline' in sys.argv:
         command.append('--offline')
     options = '-Dkeyset.selftest=true'
-    shots = '--shots' in sys.argv
+    gallery = '--gallery' in sys.argv
+    shots = gallery or '--shots' in sys.argv
     if shots:
         options += ' -Dkeyset.selftest.window=true -Dkeyset.selftest.shots=true -Dkeyset.selftest.frames=8'
+        if gallery:
+            options += ' -Dkeyset.selftest.gallery=true'
         shutil.rmtree(run_dir / 'screenshots', ignore_errors=True)
     env = dict(os.environ, JAVA_TOOL_OPTIONS=options)
     started = time.time()

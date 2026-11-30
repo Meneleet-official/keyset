@@ -165,6 +165,45 @@ class AppearancePaletteTest {
         }
     }
 
+    @Test
+    void pixelWidgetTokensStayVisibleForEveryPresetAndOpacity() {
+        for (AppearancePreset preset : AppearancePreset.values()) {
+            for (int opacity : new int[] {15, 35, 60, 90}) {
+                var palette = AppearancePalette.from(preset.applyTo(new UiAppearance(100, 25, false, 0, 0, opacity)));
+                String name = preset + "@" + opacity;
+                int surface = palette.effectiveSurface();
+                assertContrast(name + " face", palette.text(), palette.face());
+                assertContrast(name + " hover face", palette.text(), palette.faceHover());
+                assertContrast(name + " sink", palette.text(), palette.sink());
+                assertContrast(name + " selected face", palette.accentText(), palette.faceSelected());
+                assertContrast(name + " primary", palette.primaryText(), palette.primaryFace());
+                assertContrast(name + " primary hover", palette.primaryText(), palette.primaryHover());
+                assertContrast(name + " danger", palette.red(), palette.dangerFace());
+                assertTrue(AppearancePalette.contrastRatio(palette.accentBar(), surface) >= 3.0, name + " accent bar");
+                assertTrue(AppearancePalette.contrastRatio(palette.rule(), surface) >= 1.5, name + " rule");
+                assertEquals(palette.rule(), palette.border());
+                for (int token : new int[] {palette.face(), palette.faceHover(), palette.faceSelected(),
+                        palette.faceDisabled(), palette.accentBar(), palette.rule(),
+                        palette.disabledText(), palette.primaryFace(), palette.primaryHover(), palette.dangerFace()}) {
+                    assertEquals(255, token >>> 24, name + " tokens are opaque");
+                }
+                // A see-through light theme shades its fields instead of painting a dark opaque slab.
+                if (preset == AppearancePreset.PAPER && (palette.text() & 0xFFFFFF) == 0xFFFFFF) {
+                    assertEquals(0x40000000, palette.sink(), name + " field shade");
+                } else {
+                    assertEquals(255, palette.sink() >>> 24, name + " field is opaque");
+                }
+            }
+        }
+    }
+
+    @Test
+    void paperAtDefaultOpacityLiftsTheAccentBarUntilItIsVisible() {
+        var palette = AppearancePalette.from(AppearancePreset.PAPER.applyTo(UiAppearance.defaults()));
+        assertEquals(0xFF686765, 0xFF000000 | palette.effectiveSurface());
+        assertEquals(0xFFAEC2BD, palette.accentBar());
+    }
+
     private static void assertReadable(UiAppearance appearance) {
         AppearancePalette palette = AppearancePalette.from(appearance);
         int surface = palette.effectiveSurface();

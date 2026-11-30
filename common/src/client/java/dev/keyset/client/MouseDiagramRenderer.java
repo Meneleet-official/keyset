@@ -41,7 +41,7 @@ public final class MouseDiagramRenderer {
         if (control.ordinal() >= Control.EXTRA6.ordinal()) {
             MouseDiagramPainter.button(graphics::fill, control, bounds, palette, state);
             KeycapRenderer.drawLabel(graphics, font, caption.getString(),
-                KeycapPainter.faceBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
+                KeycapPainter.faceBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height(), state.selected()),
                 MouseDiagramPainter.labelColor(control, palette, state), .3f);
             return;
         } else {

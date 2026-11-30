@@ -5,6 +5,7 @@ import dev.keyset.KeysetClient;
 import dev.keyset.editor.EditorScale;
 import dev.keyset.editor.KeyboardLayouts;
 import dev.keyset.editor.PersonalizationLayout;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.AppearancePreset;
 import dev.keyset.profile.KeyboardFormFactor;
 import dev.keyset.profile.KeyboardPlatform;
@@ -304,7 +305,7 @@ public final class PersonalizationScreen extends ScaledScreen {
         box.setMaxLength(7);
         box.setBordered(false);
         box.setTextColor(UiTheme.text());
-        box.setHint(Component.literal("RRGGBB"));
+        box.setHint(Component.literal("RRGGBB").withStyle(style -> style.withColor(UiTheme.muted() & 0xFFFFFF)));
         box.setTooltip(Tooltip.create(Component.translatable(colorField.labelKey)
                 .append("\n").append(Component.translatable(colorField.hintKey))));
         box.setValue(value);
@@ -672,11 +673,8 @@ public final class PersonalizationScreen extends ScaledScreen {
             KeysetWidgets.drawText(graphics, font, Component.translatable(field.labelKey),
                     innerX + 5, y + 8, Math.max(1, sampleX - innerX - 12), UiTheme.text());
             EditBox box = colorBoxes.get(field);
-            graphics.fill(colorInputX, y + 2, colorInputX + colorInputWidth, y + 22,
-                    UiTheme.widgetSurface(UiTheme.control()));
-            int outline = parseHex(box.getValue()) == null ? UiTheme.red()
-                    : box.isFocused() ? UiTheme.accent() : UiTheme.border();
-            graphics.outline(colorInputX, y + 2, colorInputWidth, 20, outline);
+            PixelPainter.textField(graphics::fill, colorInputX, y + 2, colorInputWidth, 20,
+                    UiTheme.currentPalette(), box.isFocused(), parseHex(box.getValue()) == null);
             graphics.text(font, "#", colorInputX + 5, y + 7, UiTheme.muted(), false);
         }
         int opacityRow = COLOR_ROW_COUNT - 1;
@@ -693,8 +691,8 @@ public final class PersonalizationScreen extends ScaledScreen {
         int trackHeight = capacity * COLOR_ROW_HEIGHT - 2;
         int thumbHeight = Math.max(12, trackHeight * capacity / count);
         int thumbY = top + (trackHeight - thumbHeight) * scroll / (count - capacity);
-        graphics.fill(innerX + innerWidth - 3, top, innerX + innerWidth, top + trackHeight, UiTheme.row());
-        graphics.fill(innerX + innerWidth - 3, thumbY, innerX + innerWidth, thumbY + thumbHeight, UiTheme.muted());
+        PixelPainter.scrollbar(graphics::fill, innerX + innerWidth - 3, top, 3, trackHeight, thumbY, thumbHeight,
+                UiTheme.currentPalette(), false);
     }
 
     private void drawColorSample(GuiGraphicsExtractor graphics, HexColorField field,
@@ -747,8 +745,8 @@ public final class PersonalizationScreen extends ScaledScreen {
         @Override
         protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             drawColorSample(graphics, field, KeysetClient.appearance(), getX(), getY());
-            if (isHoveredOrFocused()) graphics.outline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
-                    UiTheme.accent());
+            if (isHoveredOrFocused()) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
+                    getWidth() + 2, getHeight() + 2, UiTheme.currentPalette().accentBar());
         }
     }
 

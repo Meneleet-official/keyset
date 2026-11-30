@@ -33,7 +33,12 @@ public final class KeysetSelfTest {
     private static final boolean SHOTS = Boolean.getBoolean("keyset.selftest.shots");
     private static final boolean WINDOW_ONLY = Boolean.getBoolean("keyset.selftest.window");
 
-    private record Step(String name, Supplier<Screen> screen) {}
+    /** With -Dkeyset.selftest.gallery=true the screens are shown the way a store page would: big window, set up states. */
+    private static final boolean GALLERY = Boolean.getBoolean("keyset.selftest.gallery");
+
+    private record Step(String name, Supplier<Screen> screen, Consumer<Screen> after) {
+        private Step(String name, Supplier<Screen> screen) { this(name, screen, null); }
+    }
 
     private static List<Step> steps;
     private static int index = -1, waited, titleTicks;
@@ -48,13 +53,14 @@ public final class KeysetSelfTest {
         if (steps == null) {
             if (minecraft.gui.screen() instanceof TitleScreen && ++titleTicks > 60) {
                 original = InterfaceScale.mode();
-                steps = buildSteps();
+                steps = GALLERY ? buildGallery() : buildSteps();
                 index = 0;
                 LOG.info("KEYSET-SELFTEST start: {} steps", steps.size());
             }
             return;
         }
         if (index >= steps.size()) return;
+        if (GALLERY) parkMouse(minecraft);
         if (waited < FRAMES_PER_SCREEN) {
             waited++;
             if (waited == FRAMES_PER_SCREEN) {
@@ -112,6 +118,7 @@ public final class KeysetSelfTest {
         try {
             Screen screen = step.screen().get();
             minecraft.setScreenAndShow(screen);
+            if (step.after() != null) step.after().accept(screen);
             LOG.info("KEYSET-SELFTEST open {} ({}x{} gui)", step.name(), minecraft.getWindow().getGuiScaledWidth(),
                 minecraft.getWindow().getGuiScaledHeight());
         } catch (RuntimeException failure) {
@@ -158,6 +165,86 @@ public final class KeysetSelfTest {
             return new TitleScreen();
         }));
         return result;
+    }
+
+    private static List<Step> buildGallery() {
+        List<Step> result = new ArrayList<>();
+        result.add(new Step("skip", TitleScreen::new));
+        result.add(new Step("resize", () -> {
+            InterfaceScale.forceSize(0, 0);
+            InterfaceScale.setMode(EditorScale.Mode.AUTO);
+            resizeWindow(Minecraft.getInstance(), 1920, 1080);
+            return new TitleScreen();
+        }));
+        result.add(new Step("settle", TitleScreen::new));
+        result.add(new Step("01-editor", () -> new KeysetScreen(null)));
+        result.add(new Step("02-editor-mouse", () -> new KeysetScreen(null),
+            screen -> call(screen, "setMouseMode", new Class<?>[] {boolean.class}, true)));
+        result.add(new Step("03-personalization", () -> new PersonalizationScreen(null)));
+        result.add(new Step("04-personalization-colors", () -> new PersonalizationScreen(null),
+            screen -> call(screen, "selectTab", new Class<?>[] {constant(PersonalizationScreen.class, "Tab").getClass()},
+                constant(PersonalizationScreen.class, "Tab", "COLORS"))));
+        result.add(new Step("05-themes", () -> new ThemeLibraryScreen(new TitleScreen(), () -> { })));
+        result.add(new Step("06-key-labels", () -> new KeyboardStyleScreen(null)));
+        result.add(new Step("07-bottom-row", () -> new KeyboardStyleScreen(null),
+            screen -> call(screen, "switchTab", new Class<?>[] {constant(KeyboardStyleScreen.class, "Tab").getClass()},
+                constant(KeyboardStyleScreen.class, "Tab", "BOTTOM_ROW"))));
+        for (AppearancePreviewRenderer.Focus focus : new AppearancePreviewRenderer.Focus[] {
+                AppearancePreviewRenderer.Focus.PANEL, AppearancePreviewRenderer.Focus.ACCENT,
+                AppearancePreviewRenderer.Focus.BOUND}) {
+            result.add(new Step("08-color-" + focus.name().toLowerCase(), () ->
+                new ColorPickerScreen(null, Component.literal("Color"), 0x94E4D3, color -> { },
+                    color -> UiAppearance.defaults()).withFocus(focus)));
+        }
+        result.add(new Step("09-profiles", () -> inner("ProfilePicker")));
+        result.add(new Step("10-editor-again", () -> new KeysetScreen(null)));
+        result.add(new Step("11-transfer", () -> inner("TransferScreen")));
+        return result;
+    }
+
+    /** Keeps the pointer's hover state in a corner so no tooltip ends up in a store screenshot. */
+    private static void parkMouse(Minecraft minecraft) {
+        try {
+            Object mouse = minecraft.mouseHandler;
+            for (String field : new String[] {"xpos", "ypos"}) {
+                java.lang.reflect.Field target = mouse.getClass().getDeclaredField(field);
+                target.setAccessible(true);
+                target.setDouble(mouse, 2.0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Not fatal: only a stray tooltip may show.
+        }
+    }
+
+    private static void resizeWindow(Minecraft minecraft, int width, int height) {
+        try {
+            Object window = minecraft.getWindow();
+            window.getClass().getMethod("setWindowed", int.class, int.class).invoke(window, width, height);
+        } catch (ReflectiveOperationException failure) {
+            fail("resize window", failure);
+        }
+    }
+
+    private static void call(Object target, String name, Class<?>[] types, Object... arguments) {
+        try {
+            Method method = target.getClass().getDeclaredMethod(name, types);
+            method.setAccessible(true);
+            method.invoke(target, arguments);
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            fail("call " + name, failure);
+        }
+    }
+
+    /** A private nested enum of a screen, or one of its constants. */
+    private static Object constant(Class<?> owner, String enumName, String... constantName) {
+        try {
+            Class<?> type = Class.forName(owner.getName() + "$" + enumName);
+            if (constantName.length == 0) return type.getEnumConstants()[0];
+            for (Object value : type.getEnumConstants()) if (value.toString().equals(constantName[0])) return value;
+            throw new IllegalStateException("no constant " + constantName[0]);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 
     private static void addScreens(List<Step> result, String prefix) {

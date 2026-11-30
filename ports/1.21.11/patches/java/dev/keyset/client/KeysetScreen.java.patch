@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/KeysetScreen.java
 +++ b/dev/keyset/client/KeysetScreen.java
-@@ -34,7 +34,7 @@
+@@ -36,7 +36,7 @@
  import java.util.Set;
  import net.minecraft.client.KeyMapping;
  import net.minecraft.client.Minecraft;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.Font;
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
-@@ -297,7 +297,7 @@
+@@ -312,7 +312,7 @@
      }
  
      /** Scrollbar of the action list and the input column: a dark path with a flat thumb that lights up on hover. */
@@ -17,8 +17,8 @@
 +    private static void drawScrollbar(GuiGraphics graphics, int x, int top, int track,
                                        int thumbTop, int thumbHeight, boolean hot) {
          if (track <= 0) return;
-         graphics.fill(x, top, x + 3, top + track, 0x90000000);
-@@ -1534,15 +1534,15 @@
+         PixelPainter.scrollbar(graphics::fill, x, top, 3, track, thumbTop, thumbHeight, UiTheme.currentPalette(), hot);
+@@ -1670,15 +1670,15 @@
          }
  
          @Override
@@ -38,7 +38,7 @@
              Component status = pickerStatus;
              if (status == null && KeysetClient.currentContext() == null) {
                  status = Component.translatable("keyset.auto_profile_requires_world");
-@@ -1551,7 +1551,7 @@
+@@ -1687,7 +1687,7 @@
                  drawText(graphics, status, panelX + 14, panelY + panelHeight - 45, panelWidth - 28,
                      pickerStatus == null ? UiTheme.muted() : pickerStatusError ? UiTheme.red() : UiTheme.accentText());
              }
@@ -47,18 +47,16 @@
              String activeId = activeId();
              for (int i = 0; i < rows.size(); i++) {
                  Profile profile = profileAt(i);
-@@ -1562,8 +1562,8 @@
-                 int badgeX = row.getX() + row.getWidth() - badgeWidth - 4;
-                 int badgeY = row.getY() + 4;
-                 graphics.fill(badgeX, badgeY, badgeX + badgeWidth, badgeY + 14, 0xA0152622);
--                graphics.outline(badgeX, badgeY, badgeWidth, 14, UiTheme.accent());
--                graphics.text(font, badge, badgeX + 5, badgeY + 3, UiTheme.accentText(), false);
-+                graphics.renderOutline(badgeX, badgeY, badgeWidth, 14, UiTheme.accent());
-+                graphics.drawString(font, badge, badgeX + 5, badgeY + 3, UiTheme.accentText(), false);
+@@ -1702,7 +1702,7 @@
+                 if (font.width(active) > room) {
+                     active = font.plainSubstrByWidth(active, Math.max(1, room - font.width("…"))) + "…";
+                 }
+-                graphics.text(font, active, column.getX() + (column.getWidth() - font.width(active)) / 2,
++                graphics.drawString(font, active, column.getX() + (column.getWidth() - font.width(active)) / 2,
+                     column.getY() + look.dy(), look.color(), false);
              }
          }
-     }
-@@ -1710,19 +1710,19 @@
+@@ -1850,19 +1850,19 @@
          }
  
          @Override
@@ -83,7 +81,7 @@
                  y += 11;
              }
              y += 4;
-@@ -1732,11 +1732,11 @@
+@@ -1872,11 +1872,11 @@
                  List<String> lines = wrap(transferStatus.getString(), textWidth);
                  int statusY = panelY + panelHeight - 29 - 4 * 24 - 8 - 4 - Math.min(2, lines.size()) * 11;
                  for (int i = 0; i < Math.min(2, lines.size()); i++) {
@@ -97,7 +95,7 @@
          }
      }
  
-@@ -1793,7 +1793,7 @@
+@@ -1933,7 +1933,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -106,7 +104,7 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -2079,35 +2079,35 @@
+@@ -2237,37 +2237,37 @@
      }
  
      @Override
@@ -132,43 +130,41 @@
 +    private void drawCard(GuiGraphics graphics, int x, int y, int w, int h) {
          if (w <= 0 || h <= 0) return;
          graphics.fill(x, y, x + w, y + h, UiTheme.panel());
-         graphics.fill(x, y, x + w, y + 1, UiTheme.border());
      }
  
      @Override
 -    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 +    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+         AppearancePalette palette = UiTheme.currentPalette();
+         // Header and footer bands: nothing is drawn straight on the world.
+         graphics.fill(0, 0, width, singlePane ? viewport.contentTop() - 2 : 57, palette.panel());
+         graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 47, width, height, palette.panel());
          if (singlePane) {
              KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
--            graphics.text(font, "KEYSET", 32, 7, 0xFFFFFFFF, true);
--            graphics.text(font, KeysetBranding.VERSION, 32, 19, 0xFFB2B7B5, true);
-+            graphics.drawString(font, "KEYSET", 32, 7, 0xFFFFFFFF, true);
-+            graphics.drawString(font, KeysetBranding.VERSION, 32, 19, 0xFFB2B7B5, true);
-             graphics.fill(8, viewport.contentTop() - 2, width - 8, viewport.contentTop() - 1, UiTheme.border());
-             graphics.fill(8, viewport.footerY() - 6, width - 8, viewport.footerY() - 5, UiTheme.border());
+-            graphics.text(font, "KEYSET", 32, 7, palette.text(), false);
+-            graphics.text(font, KeysetBranding.VERSION, 32, 19, palette.muted(), false);
++            graphics.drawString(font, "KEYSET", 32, 7, palette.text(), false);
++            graphics.drawString(font, KeysetBranding.VERSION, 32, 19, palette.muted(), false);
+             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 4, doneButton.getY() + 4,
+                 doneButton.getHeight() - 8, palette);
          } else {
-             KeysetBranding.drawLogo(graphics, 16, 17, 30, 30);
--            graphics.text(font, "KEYSET", 53, 20, 0xFFFFFFFF, true);
--            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 53, 36, 0xFFB2B7B5, true);
--            graphics.text(font, Component.translatable("keyset.profile"), profileCycleButton.getX(), 12, 0xFFB2B7B5, true);
-+            graphics.drawString(font, "KEYSET", 53, 20, 0xFFFFFFFF, true);
-+            graphics.drawString(font, KeysetBranding.VERSION + "  /  " + KeysetBranding.MINECRAFT_VERSION, 53, 36, 0xFFB2B7B5, true);
-+            graphics.drawString(font, Component.translatable("keyset.profile"), profileCycleButton.getX(), 12, 0xFFB2B7B5, true);
-             graphics.fill(16, 57, width - 16, 58, UiTheme.border());
-             graphics.fill(16, height - 48, width - 16, height - 47, UiTheme.border());
+             KeysetBranding.drawLogo(graphics, 12, 21, 34, 34);
+-            graphics.text(font, "KEYSET", 52, 28, palette.text(), false);
+-            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 39, palette.muted(), false);
++            graphics.drawString(font, "KEYSET", 52, 28, palette.text(), false);
++            graphics.drawString(font, KeysetBranding.VERSION + " / " + KeysetBranding.MINECRAFT_VERSION, 52, 39, palette.muted(), false);
+             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
          }
-@@ -2154,7 +2154,7 @@
+ 
+@@ -2318,13 +2318,13 @@
              : Component.translatable("keyset.bindings_for_key", inputLabel(virtualKeyFilter));
          drawText(graphics, listTitle, mainX + 12, listTitleY, mainWidth - 110, UiTheme.text());
          Component count = Component.translatable("keyset.binding_count", filteredMappings.size());
 -        graphics.text(font, count, mainX + mainWidth - 12 - font.width(count), listTitleY, UiTheme.muted(), false);
 +        graphics.drawString(font, count, mainX + mainWidth - 12 - font.width(count), listTitleY, UiTheme.muted(), false);
          }
-         int searchLeft = mainX + (singlePane ? 4 : 8);
-         int searchRight = Math.min(mainX + mainWidth - 8, searchLeft + searchBox.getWidth() + 30);
-@@ -2163,8 +2163,8 @@
-         graphics.fill(searchLeft, searchY + viewport.searchHeight() - 1, searchRight,
-             searchY + viewport.searchHeight(), searchBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+         PixelPainter.textField(graphics::fill, searchFieldX, searchFieldY, searchFieldWidth, searchFieldHeight,
+             palette, searchBox.isFocused());
          if (!singlePane) {
 -            graphics.text(font, Component.translatable("keyset.action_column"), mainX + 16, listTop - 16, UiTheme.muted(), false);
 -            if (!rowBindingButtons.isEmpty()) graphics.text(font, Component.translatable("keyset.key_column"),
@@ -177,16 +173,7 @@
                  rowBindingButtons.get(0).getX() + 5, listTop - 16, UiTheme.muted(), false);
          }
  
-@@ -2189,7 +2189,7 @@
-                 : (bindingScroll + i) % 2 == 0 ? UiTheme.row() : UiTheme.rowAlternate();
-             graphics.fill(mainX + 8, y, mainX + mainWidth - 12, y + rowHeight - 2, color);
-             if (selectedMapping == mapping) graphics.fill(mainX + 8, y, mainX + 10, y + rowHeight - 2, UiTheme.accent());
--            else if (cursor) graphics.outline(mainX + 8, y, mainX + mainWidth - 20, rowHeight - 2, UiTheme.accent());
-+            else if (cursor) graphics.renderOutline(mainX + 8, y, mainX + mainWidth - 20, rowHeight - 2, UiTheme.accent());
-         }
-         if (filteredMappings.isEmpty()) {
-             Component empty = virtualKeyFilter == null ? Component.translatable("keyset.no_bindings")
-@@ -2214,10 +2214,10 @@
+@@ -2381,10 +2381,10 @@
              int legendY = summaryY - 16;
              graphics.fill(sidebarX + 16, legendY + 2, sidebarX + 20, legendY + 6,
                  UiTheme.keyColors(true, false, false).edge());
@@ -199,7 +186,7 @@
          }
          if (!singlePane) {
          graphics.fill(sidebarX + 12, summaryY - 4, maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12,
-@@ -2226,7 +2226,7 @@
+@@ -2393,7 +2393,7 @@
              drawText(graphics, Component.translatable("keyset.selection_empty"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.text());
              drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 24, sidebarWidth - 28, UiTheme.muted());
          } else {
@@ -208,16 +195,16 @@
                  sidebarX + 14, summaryY + 6, UiTheme.text(), false);
              drawText(graphics, KeysetClient.name(selectedMapping), sidebarX + 14, summaryY + 22,
                  sidebarWidth - 212, UiTheme.text());
-@@ -2255,7 +2255,7 @@
+@@ -2422,7 +2422,7 @@
          Component footer = statusMessage != null ? statusMessage : Component.translatable("keyset.footer_hint");
          if (!singlePane) drawText(graphics, footer, sidebarX + 2, height - 31, sidebarWidth - 4,
-             statusIsError ? 0xFFFF8A8A : 0xFFB2B7B5);
+             statusIsError ? palette.red() : palette.muted());
 -        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 +        super.render(graphics, mouseX, mouseY, partialTick);
          if (showCategories()) {
              int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
              if (visibleItems == 0) {
-@@ -2270,7 +2270,7 @@
+@@ -2437,7 +2437,7 @@
                  int countY = button.getY() + (button.getHeight() - font.lineHeight) / 2;
                  int color = button instanceof FlatButton flat && flat.visualState == VisualState.SELECTED
                      ? UiTheme.accentText() : UiTheme.muted();
@@ -226,7 +213,7 @@
              }
          }
      }
-@@ -2318,18 +2318,18 @@
+@@ -2490,18 +2490,18 @@
          includeHeldModifier(key, modifiers, InputConstants.MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL);
          includeHeldModifier(key, modifiers, InputConstants.MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT);
          includeHeldModifier(key, modifiers, InputConstants.MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT);
@@ -249,7 +236,7 @@
          }
      }
  
-@@ -2593,7 +2593,7 @@
+@@ -2765,7 +2765,7 @@
          return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
              || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
              || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT
@@ -258,7 +245,7 @@
      }
  
      @Override
-@@ -2704,12 +2704,12 @@
+@@ -2876,12 +2876,12 @@
          }
  
          @Override
@@ -274,10 +261,10 @@
              int panelWidth = Math.min(310, width - 20);
              int panelHeight = 102;
              int x = (width - panelWidth) / 2;
-@@ -2717,9 +2717,9 @@
+@@ -2889,9 +2889,9 @@
              drawCard(graphics, x, y, panelWidth, panelHeight);
-             graphics.fill(x + 12, y + 31, x + panelWidth - 12, y + 55, UiTheme.control());
-             graphics.fill(x + 12, y + 54, x + panelWidth - 12, y + 55, nameBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+             PixelPainter.textField(graphics::fill, x + 12, y + 31, panelWidth - 24, 24, UiTheme.currentPalette(),
+                 nameBox.isFocused());
 -            graphics.text(font, dialogTitle, x + 13, y + 12, UiTheme.text());
 -            if (error != null) graphics.text(font, error, x + 13, y + 87, UiTheme.red());
 -            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -287,7 +274,7 @@
          }
      }
  
-@@ -2750,7 +2750,7 @@
+@@ -2930,7 +2930,7 @@
          }
  
          @Override
@@ -296,18 +283,18 @@
              boolean hover = isHoveredOrFocused() && active;
              boolean selected = visualState == VisualState.SELECTED;
              boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
-@@ -2793,7 +2793,7 @@
-                     graphics.fill(x, y + h - 2, x + w, y + h, UiTheme.accent());
-                 }
-             }
--            if (active && isFocused()) graphics.outline(x, y, w, h, UiTheme.text());
-+            if (active && isFocused()) graphics.renderOutline(x, y, w, h, UiTheme.text());
-             Font font = Minecraft.getInstance().font;
-             String label = getMessage().getString();
-             if (style == ButtonStyle.KEYCAP) {
-@@ -2809,7 +2809,7 @@
+@@ -3004,7 +3004,7 @@
+                 if (countWidth > 0 && icon.width() + countWidth + 4 <= w) {
+                     int iconX = x + (w - icon.width() - countWidth) / 2;
+                     PixelPainter.icon(graphics::fill, icon, iconX, y + (h - icon.height()) / 2, color);
+-                    graphics.text(font, iconCount, iconX + icon.width() + 3, y + (h - font.lineHeight) / 2,
++                    graphics.drawString(font, iconCount, iconX + icon.width() + 3, y + (h - font.lineHeight) / 2,
+                         color, false);
+                 } else {
+                     PixelPainter.iconCentered(graphics::fill, icon, x, y, w, h, color);
+@@ -3020,7 +3020,7 @@
              int textX = centered ? x + (w - font.width(label)) / 2
-                 : x + (style == ButtonStyle.SECTION ? 10 : 6);
+                 : x + (sectionTitle ? PixelPainter.SECTION_LABEL_INSET : 6);
              int textY = y + (h - font.lineHeight) / 2;
 -            graphics.text(font, label, textX, textY, color, false);
 +            graphics.drawString(font, label, textX, textY, color, false);

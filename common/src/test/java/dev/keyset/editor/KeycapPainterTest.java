@@ -74,6 +74,64 @@ class KeycapPainterTest {
                 new KeycapPainter.State(false, false, false, false, true, true)));
     }
 
+    @Test
+    void onlyConflictKeysCarryTheStaircaseNotch() {
+        var palette = AppearancePalette.from(UiAppearance.defaults());
+        int edge = palette.keyColors(false, true, false).edge();
+        // A 24x20 face spans x 2..22 and starts at y 1.
+        var conflict = pixels(24, 20, palette, state(false, true, false));
+        for (String pixel : new String[] {"19:1", "20:1", "21:1", "20:2", "21:2", "21:3"}) {
+            assertEquals(edge, conflict.get(pixel), pixel);
+        }
+        assertNotEquals(edge, conflict.get("19:2"));
+        assertNotEquals(edge, conflict.get("20:3"));
+        for (var other : new KeycapPainter.State[] {state(true, false, false), state(false, false, true)}) {
+            var drawn = pixels(24, 20, palette, other);
+            assertEquals(drawn.get("12:8"), drawn.get("20:2"), "No notch without a conflict");
+        }
+        var tiny = pixels(11, 20, palette, state(false, true, false));
+        assertEquals(tiny.get("5:6"), tiny.get("8:2"), "A face under 10 pixels wide has no notch");
+    }
+
+    @Test
+    void theFaceHasALeftRimMatchingItsTopRim() {
+        var palette = AppearancePalette.from(UiAppearance.defaults());
+        var drawn = pixels(24, 20, palette, state(true, false, false));
+        assertEquals(drawn.get("12:1"), drawn.get("2:8"));
+        assertNotEquals(drawn.get("12:8"), drawn.get("2:8"));
+    }
+
+    @Test
+    void selectedKeysAreDrawnPressedOnlyWhenTallEnough() {
+        assertEquals(new KeycapPainter.Bounds(2, 2, 20, 14), KeycapPainter.faceBounds(0, 0, 24, 20, true) );
+        assertEquals(new KeycapPainter.Bounds(2, 1, 20, 15), KeycapPainter.faceBounds(0, 0, 24, 20, false));
+        assertEquals(KeycapPainter.faceBounds(0, 0, 24, 20, false), KeycapPainter.faceBounds(0, 0, 24, 20));
+        assertEquals(2, KeycapPainter.faceBounds(0, 0, 16, 12, true).y());
+        assertEquals(KeycapPainter.faceBounds(0, 0, 16, 11), KeycapPainter.faceBounds(0, 0, 16, 11, true));
+        var palette = AppearancePalette.from(UiAppearance.defaults());
+        var pressed = pixels(24, 20, palette, new KeycapPainter.State(false, true, true, false, false, false));
+        assertNotEquals(pressed.get("12:8"), pressed.get("12:1"), "The vacated row shows the key base");
+        for (int width : new int[] {1, 4, 5, 9, 16, 64}) {
+            for (int height : new int[] {1, 5, 6, 11, 12, 13, 32}) {
+                KeycapPainter.draw((left, top, right, bottom, color) -> {
+                    assertTrue(right > left && bottom > top);
+                    assertTrue(left >= 0 && top >= 0 && right <= width && bottom <= height);
+                }, 0, 0, width, height, palette, new KeycapPainter.State(false, true, true, true, false, false));
+            }
+        }
+    }
+
+    private static Map<String, Integer> pixels(int width, int height, AppearancePalette palette,
+                                               KeycapPainter.State state) {
+        Map<String, Integer> pixels = new HashMap<>();
+        KeycapPainter.draw((left, top, right, bottom, color) -> {
+            for (int y = top; y < bottom; y++) {
+                for (int x = left; x < right; x++) pixels.put(x + ":" + y, color);
+            }
+        }, 0, 0, width, height, palette, state);
+        return pixels;
+    }
+
     private static KeycapPainter.State state(boolean assigned, boolean conflict, boolean free) {
         return new KeycapPainter.State(false, false, assigned, conflict, false, free);
     }

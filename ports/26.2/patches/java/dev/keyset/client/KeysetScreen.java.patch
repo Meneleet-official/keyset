@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/KeysetScreen.java
 +++ b/dev/keyset/client/KeysetScreen.java
-@@ -1793,7 +1793,7 @@
+@@ -1933,7 +1933,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -9,16 +9,16 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -2106,7 +2106,7 @@
+@@ -2267,7 +2267,7 @@
          } else {
-             KeysetBranding.drawLogo(graphics, 16, 17, 30, 30);
-             graphics.text(font, "KEYSET", 53, 20, 0xFFFFFFFF, true);
--            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 53, 36, 0xFFB2B7B5, true);
-+            graphics.text(font, KeysetBranding.VERSION + "  /  26.2", 53, 36, 0xFFB2B7B5, true);
-             graphics.text(font, Component.translatable("keyset.profile"), profileCycleButton.getX(), 12, 0xFFB2B7B5, true);
-             graphics.fill(16, 57, width - 16, 58, UiTheme.border());
-             graphics.fill(16, height - 48, width - 16, height - 47, UiTheme.border());
-@@ -2318,18 +2318,18 @@
+             KeysetBranding.drawLogo(graphics, 12, 21, 34, 34);
+             graphics.text(font, "KEYSET", 52, 28, palette.text(), false);
+-            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 39, palette.muted(), false);
++            graphics.text(font, KeysetBranding.VERSION + "  /  26.2", 52, 39, palette.muted(), false);
+             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
+         }
+ 
+@@ -2490,18 +2490,18 @@
          includeHeldModifier(key, modifiers, InputConstants.MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL);
          includeHeldModifier(key, modifiers, InputConstants.MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT);
          includeHeldModifier(key, modifiers, InputConstants.MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT);
@@ -41,7 +41,7 @@
          }
      }
  
-@@ -2593,7 +2593,7 @@
+@@ -2765,7 +2765,7 @@
          return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
              || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
              || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT

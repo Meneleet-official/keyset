@@ -10,10 +10,10 @@ Client-side only. Fabric and NeoForge.
 
 | Minecraft | Java | Loaders | Latest release |
 |-----------|------|---------|----------------|
-| 26.3 | 25 | Fabric, NeoForge | 1.3.0 |
-| 26.2 | 25 | Fabric, NeoForge | 1.3.0 |
-| 1.21.11 | 21 | Fabric, NeoForge | 1.3.0 |
-| 1.21.1 | 21 | Fabric, NeoForge | 1.3.0 |
+| 26.3 | 25 | Fabric, NeoForge | 1.4.0 |
+| 26.2 | 25 | Fabric, NeoForge | 1.4.0 |
+| 1.21.11 | 21 | Fabric, NeoForge | 1.4.0 |
+| 1.21.1 | 21 | Fabric, NeoForge | 1.4.0 |
 | 1.20.1 | 17 | Fabric, NeoForge (legacy Forge fork) | 1.2.1 |
 
 Each Minecraft version has its own JAR. Download the one that matches your exact game version and loader. Ports are built from the same sources with small per-version patches; see [`ports/README.md`](ports/README.md).

@@ -11,11 +11,13 @@ import dev.keyset.editor.ChordCapture;
 import dev.keyset.editor.EditorViewport;
 import dev.keyset.editor.EditorPanelLayout;
 import dev.keyset.editor.EditorFooterLayout;
+import dev.keyset.editor.PixelPainter;
 import dev.keyset.editor.MouseDiagramLayout;
 import dev.keyset.editor.MouseDiagramLayout.Control;
 import dev.keyset.editor.MouseDiagramLayout.Rect;
 import dev.keyset.editor.MouseDiagramPainter.State;
 import dev.keyset.profile.UiAppearance;
+import dev.keyset.profile.AppearancePalette;
 import dev.keyset.editor.KeycapPainter;
 import dev.keyset.profile.Binding;
 import dev.keyset.profile.Profile;
@@ -87,6 +89,7 @@ public final class KeysetScreen extends ScaledScreen {
     private final List<Button> rowBindingButtons = new ArrayList<>();
     private final List<Button> rowUnbindButtons = new ArrayList<>();
     private final List<Button> rowConflictButtons = new ArrayList<>();
+    private final List<Button> rowResetButtons = new ArrayList<>();
     private final List<Button> rowSectionButtons = new ArrayList<>();
     private final List<Button> rowSectionHideButtons = new ArrayList<>();
     private final List<Button> rowSectionUnbindButtons = new ArrayList<>();
@@ -111,6 +114,12 @@ public final class KeysetScreen extends ScaledScreen {
     private KeyMapping selectedMapping;
     /** The action highlighted with the arrow keys; Enter starts changing it. */
     private KeyMapping cursorMapping;
+    /** The action under the mouse pointer; its keys light up on the diagram. */
+    private KeyMapping hoveredMapping;
+    private int conflictCount, unboundCount;
+    /** Actions whose assignment differs from the default, taken from the same snapshot as bindingIndex. */
+    private final Set<KeyMapping> changedMappings = new HashSet<>();
+    private boolean rowResetFits;
     private int bindingScroll, categoryScroll, modScroll;
     private int collapseRevision;
     private int layoutIndex = -1;
@@ -125,6 +134,11 @@ public final class KeysetScreen extends ScaledScreen {
     private boolean statusIsError;
     private int sidebarX, sidebarWidth, mainX, mainWidth;
     private int searchY, listTitleY, listTop, listBottom;
+    /** The painted search field; it shares its top and height with the two filter chips beside it. */
+    private int searchFieldX, searchFieldY, searchFieldWidth, searchFieldHeight;
+    private static final int MIN_SEARCH_FIELD_WIDTH = 110;
+    private static final int NARROW_SEARCH_FIELD_WIDTH = 60;
+    private static final int MIN_CLEARABLE_FIELD_WIDTH = 68;
     private int keyboardPanelY, inputCardBottom, categoryCardY, summaryY;
     private int categoryListTop, categoryListBottom;
     private int leftScroll, maxLeftScroll, sidebarShown, inputCardBase;
@@ -166,6 +180,7 @@ public final class KeysetScreen extends ScaledScreen {
         rowBindingButtons.clear();
         rowUnbindButtons.clear();
         rowConflictButtons.clear();
+        rowResetButtons.clear();
         rowSectionButtons.clear();
         rowSectionHideButtons.clear();
         rowSectionUnbindButtons.clear();
@@ -300,8 +315,7 @@ public final class KeysetScreen extends ScaledScreen {
     private static void drawScrollbar(GuiGraphicsExtractor graphics, int x, int top, int track,
                                       int thumbTop, int thumbHeight, boolean hot) {
         if (track <= 0) return;
-        graphics.fill(x, top, x + 3, top + track, 0x90000000);
-        graphics.fill(x, thumbTop, x + 3, thumbTop + thumbHeight, hot ? UiTheme.accent() : UiTheme.muted());
+        PixelPainter.scrollbar(graphics::fill, x, top, 3, track, thumbTop, thumbHeight, UiTheme.currentPalette(), hot);
     }
 
     private int shownSidebarItems() {
@@ -406,11 +420,11 @@ public final class KeysetScreen extends ScaledScreen {
         layoutButton.visible = input && !mouseMode;
         for (Button button : List.of(ctrlButton, shiftButton, altButton, deselectButton)) button.visible &= input;
         searchBox.visible = actions;
-        searchClearButton.visible = actions && searchBox.getWidth() >= 40;
+        searchClearButton.visible = actions && searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH;
         conflictsButton.visible = unboundButton.visible = actions;
         sidebarSearchBox.visible = filters;
         for (List<Button> buttons : List.of(rowNameButtons, rowBindingButtons, rowUnbindButtons,
-                rowConflictButtons, rowSectionButtons, rowSectionHideButtons, rowSectionUnbindButtons, filterChipButtons)) {
+                rowConflictButtons, rowResetButtons, rowSectionButtons, rowSectionHideButtons, rowSectionUnbindButtons, filterChipButtons)) {
             buttons.forEach(button -> button.visible &= actions);
         }
         categoryButtons.forEach(button -> button.visible &= filters);
@@ -430,10 +444,12 @@ public final class KeysetScreen extends ScaledScreen {
                 button -> openProfilePicker());
             newProfileButton = addButton(Component.literal("+"), newX, 6, widthPerAction, 20,
                 button -> openCreateDialog());
-            renameProfileButton = styled(addButton(Component.literal("✎"), newX + widthPerAction + gap, 6,
-                widthPerAction, 20, button -> openRenameDialog()), ButtonStyle.QUIET, true);
-            deleteProfileButton = styled(addButton(Component.literal("×"), newX + 2 * (widthPerAction + gap), 6,
-                widthPerAction, 20, button -> confirmDeleteProfile()), ButtonStyle.QUIET, true);
+            renameProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_rename_short"),
+                newX + widthPerAction + gap, 6, widthPerAction, 20, button -> openRenameDialog()),
+                ButtonStyle.QUIET, true), PixelPainter.Icon.PENCIL);
+            deleteProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_delete_short"),
+                newX + 2 * (widthPerAction + gap), 6, widthPerAction, 20, button -> confirmDeleteProfile()),
+                ButtonStyle.DANGER, true), PixelPainter.Icon.TRASH);
             appearanceButton = styled(addButton(Component.literal("..."), right - widthPerAction, 6,
                 widthPerAction, 20, button -> openPersonalization()), ButtonStyle.QUIET, true);
             appearanceButton.setTooltip(Tooltip.create(Component.translatable("keyset.appearance_title")));
@@ -447,7 +463,7 @@ public final class KeysetScreen extends ScaledScreen {
         }
         int x = width < 720 ? 122 : 180;
         boolean narrow = width < 520;
-        int deleteWidth = narrow ? 28 : 64, renameWidth = narrow ? 32 : 68, newWidth = narrow ? 36 : 80;
+        int deleteWidth = narrow ? 28 : 24, renameWidth = narrow ? 32 : 24, newWidth = narrow ? 36 : 80;
         int actionGap = narrow ? 4 : 6;
         int groupWidth = newWidth + renameWidth + deleteWidth + 2 * actionGap;
         appearanceButton = styled(addButton(Component.translatable("keyset.appearance_short"), width - 76, 26,
@@ -460,18 +476,15 @@ public final class KeysetScreen extends ScaledScreen {
         profileCycleButton = addButton(Component.empty(), x, 26, pickerWidth, 24, button -> openProfilePicker());
         newProfileButton = addButton(narrow ? Component.literal("+") : Component.translatable("keyset.profile_new_short"),
             newX, 26, newWidth, 24, button -> openCreateDialog());
-        renameProfileButton = styled(addButton(Component.translatable("keyset.profile_rename_short"),
-            newX + newWidth + actionGap, 26, renameWidth, 24, button -> openRenameDialog()), ButtonStyle.QUIET, true);
-        deleteProfileButton = styled(addButton(Component.translatable("keyset.profile_delete_short"),
+        renameProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_rename_short"),
+            newX + newWidth + actionGap, 26, renameWidth, 24, button -> openRenameDialog()),
+            ButtonStyle.QUIET, true), PixelPainter.Icon.PENCIL);
+        deleteProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_delete_short"),
             newX + newWidth + renameWidth + 2 * actionGap, 26, deleteWidth, 24,
-            button -> confirmDeleteProfile()), ButtonStyle.QUIET, true);
-        if (narrow) {
-            deleteProfileButton.setMessage(Component.literal("×"));
-            renameProfileButton.setMessage(Component.literal("✎"));
-            deleteProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_delete_short")));
-            renameProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_rename_short")));
-            newProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_new_short")));
-        }
+            button -> confirmDeleteProfile()), ButtonStyle.DANGER, true), PixelPainter.Icon.TRASH);
+        deleteProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_delete_short")));
+        renameProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_rename_short")));
+        if (narrow) newProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_new_short")));
         compactStatusButton = styled(addButton(Component.literal("!"), 100, 26, 16, 22,
             ignored -> {}), ButtonStyle.QUIET, true);
         updateCompactStatus();
@@ -491,22 +504,18 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private void initMainControls() {
-        int innerWidth = Math.max(1, mainWidth - 24);
-        int filterGap = singlePane ? 3 : 4;
-        int desiredFilterGroupWidth = singlePane
-            ? Math.min(160, Math.max(96, innerWidth * 36 / 100))
-            : Math.min(240, Math.max(150, innerWidth * 32 / 100));
-        int filterWidth = Math.max(1, (desiredFilterGroupWidth - filterGap) / 2);
-        int filterGroupWidth = 2 * filterWidth + filterGap;
-        int searchWidth = Math.max(1, innerWidth - filterGroupWidth - 6);
-        boolean showSearchClear = searchWidth >= 64;
-        searchBox = new EditBox(font, mainX + (singlePane ? 8 : 12), searchY,
-            Math.max(1, searchWidth - (showSearchClear ? 24 : 0)), viewport.searchHeight(), Component.translatable("keyset.search_hint"));
+        searchFieldY = searchY - 2;
+        searchFieldHeight = singlePane ? viewport.controlHeight() + 4 : 24;
+        // An unbordered edit box draws its text at its own top, so it starts where the centered line does.
+        // The horizontal geometry of the whole row is set by layoutSearchRow().
+        int textInset = (searchFieldHeight - 8) / 2;
+        searchBox = new EditBox(font, mainX, searchFieldY + textInset, 1, searchFieldHeight - textInset,
+            Component.translatable("keyset.search_hint"));
         searchBox.setBordered(false);
         searchBox.setMaxLength(ActionSearch.MAX_QUERY_LENGTH);
         searchBox.setTextColor(UiTheme.text());
         searchBox.setValue(searchQuery);
-        searchBox.setHint(Component.translatable("keyset.search_hint"));
+        searchBox.setHint(Component.translatable("keyset.search_hint").withStyle(style -> style.withColor(UiTheme.muted() & 0xFFFFFF)));
         searchBox.setTooltip(Tooltip.create(Component.translatable("keyset.search_syntax_tip")));
         searchBox.setTooltipDelay(java.time.Duration.ofMillis(750));
         searchBox.setResponder(value -> {
@@ -516,18 +525,12 @@ public final class KeysetScreen extends ScaledScreen {
             refreshRows();
         });
         addRenderableWidget(searchBox);
-        searchClearButton = styled(addButton(Component.literal("×"), mainX + 12 + searchWidth - 22,
-            singlePane ? searchY : searchY - 2, 22, viewport.searchHeight(),
-            button -> clearSearch()), ButtonStyle.QUIET, true);
-        searchClearButton.visible = showSearchClear;
-        int filterX = mainX + mainWidth - 12 - filterGroupWidth;
-        int filterY = singlePane ? searchY : searchY - 2;
-        int filterHeight = singlePane ? viewport.controlHeight() + 4 : 24;
-        conflictsButton = styled(addButton(Component.empty(), filterX, filterY,
-            filterWidth, filterHeight, button -> { conflictsOnly = !conflictsOnly; bindingScroll = 0; refreshRows(); }), ButtonStyle.TAB, true);
-        int unboundX = filterX + filterWidth + filterGap;
-        unboundButton = styled(addButton(Component.empty(), unboundX, filterY,
-            filterWidth, filterHeight, button -> { unboundOnly = !unboundOnly; bindingScroll = 0; refreshRows(); }), ButtonStyle.TAB, true);
+        searchClearButton = icon(styled(addButton(Component.literal("×"), mainX, searchFieldY + 1,
+            20, searchFieldHeight - 2, button -> clearSearch()), ButtonStyle.BARE, true), PixelPainter.Icon.CLOSE);
+        conflictsButton = styled(addButton(Component.empty(), mainX, searchFieldY, 1, searchFieldHeight,
+            button -> { conflictsOnly = !conflictsOnly; bindingScroll = 0; refreshRows(); }), ButtonStyle.TAB, true);
+        unboundButton = styled(addButton(Component.empty(), mainX, searchFieldY, 1, searchFieldHeight,
+            button -> { unboundOnly = !unboundOnly; bindingScroll = 0; refreshRows(); }), ButtonStyle.TAB, true);
         if (sidebarWidth < 320) {
             int sidebarInnerWidth = Math.max(1, sidebarWidth - 24);
             int layoutWidth = Math.max(40, Math.min(88, sidebarInnerWidth / 4));
@@ -731,16 +734,17 @@ public final class KeysetScreen extends ScaledScreen {
                 else { category = null; categoryScroll = 0; }
                 bindingScroll = 0;
                 refreshRows();
-            }), ButtonStyle.TAB, true);
+            }), ButtonStyle.QUIET, true);
         int searchY = filterControlY + filterControlHeight + 2;
         int searchHeight = 18;
-        sidebarSearchBox = new EditBox(font, left, searchY, innerWidth, searchHeight,
+        // The text sits inside the same sunk field as the action search; the field is painted around this box.
+        sidebarSearchBox = new EditBox(font, left + 4, searchY + 5, innerWidth - 8, searchHeight - 5,
             Component.translatable("keyset.sidebar_search"));
         sidebarSearchBox.setBordered(false);
         sidebarSearchBox.setMaxLength(256);
         sidebarSearchBox.setTextColor(UiTheme.text());
         sidebarSearchBox.setValue(sidebarSearchQuery);
-        sidebarSearchBox.setHint(Component.translatable("keyset.sidebar_search"));
+        sidebarSearchBox.setHint(Component.translatable("keyset.sidebar_search").withStyle(style -> style.withColor(UiTheme.muted() & 0xFFFFFF)));
         sidebarSearchBox.setResponder(value -> {
             sidebarSearchQuery = value;
             categoryScroll = 0;
@@ -769,7 +773,7 @@ public final class KeysetScreen extends ScaledScreen {
                 Math.max(1, innerWidth - 24), 18, clicked -> selectCategoryAt(slot)), ButtonStyle.LIST, false);
             categoryButtons.add(button);
             categoryHideButtons.add(styled(addButton(Component.literal("-"), left + innerWidth - 20,
-                categoryListTop + i * 20, 20, 18, clicked -> toggleHiddenAt(slot)), ButtonStyle.QUIET, true));
+                categoryListTop + i * 20, 20, 18, clicked -> toggleHiddenAt(slot)), ButtonStyle.ICON, true));
         }
     }
 
@@ -784,22 +788,23 @@ public final class KeysetScreen extends ScaledScreen {
             int allWidth = Math.min((right - left) / 5, Math.max(54, font.width(resetAllLabel) + 10));
             boolean showResetAllLabel = font.width(resetAllLabel) + 8 <= allWidth;
             int undoWidth = 24;
-            int actionWidth = Math.max(1, (right - left - doneWidth - allWidth - undoWidth - 4 * gap) / 2);
+            int actionWidth = Math.max(1, (right - left - doneWidth - allWidth - undoWidth - 4 * gap - 6) / 2);
             unbindButton = styled(addButton(Component.translatable("keyset.unbind"), left, y,
                 actionWidth, viewport.controlHeight(), button -> unbindSelected()), ButtonStyle.QUIET, true);
             resetButton = styled(addButton(Component.translatable("keyset.reset"), left + actionWidth + gap, y,
                 actionWidth, viewport.controlHeight(), button -> resetSelected()), ButtonStyle.QUIET, true);
-            undoButton = styled(addButton(Component.literal("↶"), right - doneWidth - allWidth - undoWidth - 3 * gap, y,
-                undoWidth, viewport.controlHeight(), button -> {
+            undoButton = styled(addButton(Component.translatable("keyset.undo"),
+                right - doneWidth - allWidth - undoWidth - 3 * gap - 6, y, undoWidth, viewport.controlHeight(), button -> {
                     if (runAction(KeysetClient::undo)) {
                         statusMessage = Component.translatable("keyset.undo_done");
                         statusIsError = false;
                     }
                 }), ButtonStyle.QUIET, true);
+            icon(undoButton, PixelPainter.Icon.UNDO);
             undoButton.setTooltip(Tooltip.create(Component.translatable("keyset.undo")));
-            resetAllButton = styled(addButton(showResetAllLabel ? resetAllLabel : Component.literal("↻"),
-                right - doneWidth - allWidth - gap, y,
-                allWidth, viewport.controlHeight(), button -> confirmResetAll()), ButtonStyle.QUIET, true);
+            resetAllButton = styled(addButton(resetAllLabel, right - doneWidth - allWidth - gap - 6, y,
+                allWidth, viewport.controlHeight(), button -> confirmResetAll()), ButtonStyle.DANGER, true);
+            if (!showResetAllLabel) icon(resetAllButton, PixelPainter.Icon.RESET);
             resetAllButton.setTooltip(Tooltip.create(Component.translatable("keyset.reset_all")));
             doneButton = styled(addButton(Component.translatable("keyset.done"), right - doneWidth, y,
                 doneWidth, viewport.controlHeight(), button -> onClose()), ButtonStyle.PRIMARY, true);
@@ -812,33 +817,37 @@ public final class KeysetScreen extends ScaledScreen {
             button -> onClose()), ButtonStyle.PRIMARY, true);
         int resetAllX = footerX + footer.resetAllX();
         resetAllButton = styled(addButton(Component.translatable("keyset.reset_all"), resetAllX,
-            y, allWidth, 26, button -> confirmResetAll()), ButtonStyle.QUIET, true);
-        undoButton = styled(addButton(compactFooter ? Component.literal("↶") : Component.translatable("keyset.undo"), resetAllX - undoWidth - 6,
+            y, allWidth, 26, button -> confirmResetAll()), ButtonStyle.DANGER, true);
+        undoButton = styled(addButton(Component.translatable("keyset.undo"), resetAllX - undoWidth - 6,
             y, undoWidth, 26, button -> {
                 if (runAction(KeysetClient::undo)) {
                     statusMessage = Component.translatable("keyset.undo_done");
                     statusIsError = false;
                 }
             }), ButtonStyle.QUIET, true);
+        if (compactFooter) icon(undoButton, PixelPainter.Icon.UNDO);
         undoButton.setTooltip(Tooltip.create(Component.translatable("keyset.undo")));
         int actionWidth = footer.actionWidth();
         Component unbindLabel = Component.translatable("keyset.unbind"), resetLabel = Component.translatable("keyset.reset");
-        unbindButton = styled(addButton(font.width(unbindLabel) + 8 > actionWidth ? Component.literal("×") : unbindLabel,
-            footerX, y, actionWidth, 26,
+        unbindButton = styled(addButton(unbindLabel, footerX, y, actionWidth, 26,
             button -> unbindSelected()), ButtonStyle.QUIET, true);
-        resetButton = styled(addButton(font.width(resetLabel) + 8 > actionWidth ? Component.literal("↻") : resetLabel,
-            footerX + footer.resetX(), y, actionWidth, 26,
+        resetButton = styled(addButton(resetLabel, footerX + footer.resetX(), y, actionWidth, 26,
             button -> resetSelected()), ButtonStyle.QUIET, true);
+        if (font.width(unbindLabel) + 8 > actionWidth) icon(unbindButton, PixelPainter.Icon.CLOSE);
+        if (font.width(resetLabel) + 8 > actionWidth) icon(resetButton, PixelPainter.Icon.RESET);
         unbindButton.setTooltip(Tooltip.create(unbindLabel));
         resetButton.setTooltip(Tooltip.create(resetLabel));
     }
 
     private void initRowSlots() {
         int rowButtonHeight = rowHeight - 2;
+        int sectionKeyHeight = sectionKeyHeight();
         int inner = Math.max(1, mainWidth - (singlePane ? 22 : 30));
         int bindWidth = Math.min(160, inner * 31 / 100);
         if (inner < 230) bindWidth = Math.max(1, Math.min(inner / 3, inner - 78));
-        int nameWidth = Math.max(26, inner - bindWidth - 52);
+        // Rows that are wide enough give up a little name space for the per-row reset button.
+        rowResetFits = !singlePane && inner >= 230;
+        int nameWidth = Math.max(26, inner - bindWidth - 52 - (rowResetFits ? 16 : 0));
         int actionWidth = nameWidth;
         int slots = Math.max(visibleRowCapacity(), (listBottom - viewport.rowsTop() + (singlePane ? 0 : 24)) / rowHeight);
         for (int i = 0; i < slots; i++) {
@@ -848,19 +857,25 @@ public final class KeysetScreen extends ScaledScreen {
                 button -> selectMappingAt(slot)), ButtonStyle.ROW, false));
             rowBindingButtons.add(styled(addButton(Component.empty(), mainX + 12 + nameWidth + 4, y + 1, bindWidth, Math.min(19, rowHeight - 4),
                 button -> captureMappingAt(slot)), ButtonStyle.BINDING, true));
-            rowConflictButtons.add(styled(addButton(Component.literal("!"),
+            rowConflictButtons.add(rowIcon(styled(addButton(Component.translatable("keyset.legend_conflict"),
                 mainX + 12 + nameWidth + 8 + bindWidth, y, 18, rowButtonHeight,
-                button -> inspectConflictAt(slot)), ButtonStyle.QUIET, true));
-            rowUnbindButtons.add(styled(addButton(Component.literal("×"), mainX + mainWidth - 34, y, 20, rowButtonHeight,
-                button -> unbindMappingAt(slot)), ButtonStyle.QUIET, true));
+                button -> inspectConflictAt(slot)), ButtonStyle.ICON, true), PixelPainter.Icon.WARN));
+            Button reset = rowIcon(styled(addButton(Component.translatable("keyset.reset"), mainX + mainWidth - 58, y,
+                20, rowButtonHeight, button -> resetMappingAt(slot)), ButtonStyle.ICON, true), PixelPainter.Icon.RESET);
+            reset.setTooltip(Tooltip.create(Component.translatable("keyset.reset")));
+            rowResetButtons.add(reset);
+            rowUnbindButtons.add(rowIcon(styled(addButton(Component.translatable("keyset.unbind"), mainX + mainWidth - 34,
+                y, 20, rowButtonHeight, button -> unbindMappingAt(slot)), ButtonStyle.ICON, true), PixelPainter.Icon.CLOSE));
             rowSectionButtons.add(styled(addButton(Component.empty(), mainX + 8, y, mainWidth - 70, rowButtonHeight,
                 button -> toggleSectionAt(slot)), ButtonStyle.SECTION, false));
-            Button hide = styled(addButton(Component.literal("-"), mainX + mainWidth - 34, y, 20, rowButtonHeight,
-                button -> hideSectionAt(slot)), ButtonStyle.SECTION_ACTION, true);
+            Button hide = icon(styled(addButton(Component.translatable("keyset.visibility_hide"), mainX + mainWidth - 34,
+                y + sectionKeyInset(), 18, sectionKeyHeight, button -> hideSectionAt(slot)), ButtonStyle.ICON, true),
+                PixelPainter.Icon.MINUS);
             hide.setTooltip(Tooltip.create(Component.translatable("keyset.visibility_hide_section")));
             rowSectionHideButtons.add(hide);
-            Button unbindSection = styled(addButton(Component.literal("×"), mainX + mainWidth - 58, y, 20, rowButtonHeight,
-                button -> confirmUnbindSectionAt(slot)), ButtonStyle.SECTION_ACTION, true);
+            Button unbindSection = icon(styled(addButton(Component.translatable("keyset.section_unbind"),
+                mainX + mainWidth - 55, y + sectionKeyInset(), 18, sectionKeyHeight, button -> confirmUnbindSectionAt(slot)),
+                ButtonStyle.ICON, true), PixelPainter.Icon.CLOSE);
             unbindSection.setTooltip(Tooltip.create(Component.translatable("keyset.section_unbind")));
             rowSectionUnbindButtons.add(unbindSection);
         }
@@ -954,6 +969,89 @@ public final class KeysetScreen extends ScaledScreen {
         return button;
     }
 
+    private static Button icon(Button button, PixelPainter.Icon icon) {
+        ((FlatButton) button).icon = icon;
+        return button;
+    }
+
+    /** Height of the two keys on a section header: they stay clear of its rule. */
+    private int sectionKeyHeight() {
+        return Math.max(11, rowHeight - 7);
+    }
+
+    private int sectionKeyInset() {
+        return Math.max(0, (rowHeight - 3 - sectionKeyHeight()) / 2);
+    }
+
+    private static Button rowIcon(Button button, PixelPainter.Icon icon) {
+        ((FlatButton) button).rowOnly = true;
+        return icon(button, icon);
+    }
+
+    private static Component countedLabel(String key, int count) {
+        Component label = Component.translatable(key);
+        return count > 0 ? label.copy().append(" " + count) : label;
+    }
+
+    /**
+     * Places the search field, its clear button and the two filter chips on one line. Wide layouts size the
+     * chips to their words at the field's expense, and drop the counts from the face before cutting a word.
+     */
+    private void layoutSearchRow(Component conflictsWidest, Component unboundWidest) {
+        int gap = singlePane ? 3 : 4;
+        int right = mainX + mainWidth - 12;
+        searchFieldX = mainX + (singlePane ? 4 : 8);
+        int conflictsWidth, unboundWidth;
+        Component conflictsShown = null, unboundShown = null;
+        if (singlePane) {
+            int group = Math.min(160, Math.max(96, Math.max(1, mainWidth - 24) * 36 / 100));
+            conflictsWidth = unboundWidth = Math.max(1, (group - gap) / 2);
+        } else {
+            int budget = Math.max(2, right - searchFieldX - 6 - MIN_SEARCH_FIELD_WIDTH - gap);
+            conflictsWidth = font.width(conflictsWidest) + 8;
+            unboundWidth = font.width(unboundWidest) + 8;
+            if (conflictsWidth + unboundWidth > budget) {
+                conflictsShown = Component.translatable("keyset.conflicts_filter");
+                unboundShown = Component.translatable("keyset.filter_unbound");
+                conflictsWidth = font.width(conflictsShown) + 8;
+                unboundWidth = font.width(unboundShown) + 8;
+            }
+            // On the narrowest panels whole words matter more than the field's preferred width.
+            if (conflictsWidth + unboundWidth > budget) {
+                budget = Math.max(budget, Math.min(conflictsWidth + unboundWidth,
+                    budget + MIN_SEARCH_FIELD_WIDTH - NARROW_SEARCH_FIELD_WIDTH));
+            }
+            if (conflictsWidth + unboundWidth > budget) {
+                // Even the words alone are too long: share the room and let the buttons ellipsize.
+                conflictsWidth = Math.max(1, budget * conflictsWidth / (conflictsWidth + unboundWidth));
+                unboundWidth = Math.max(1, budget - conflictsWidth);
+            } else {
+                int padding = Math.min(8, (budget - conflictsWidth - unboundWidth) / 2);
+                conflictsWidth += padding;
+                unboundWidth += padding;
+            }
+        }
+        int unboundX = right - unboundWidth;
+        int conflictsX = unboundX - gap - conflictsWidth;
+        conflictsButton.setX(conflictsX);
+        conflictsButton.setWidth(conflictsWidth);
+        ((FlatButton) conflictsButton).caption = conflictsShown;
+        unboundButton.setX(unboundX);
+        unboundButton.setWidth(unboundWidth);
+        ((FlatButton) unboundButton).caption = unboundShown;
+        searchFieldWidth = Math.max(1, conflictsX - 6 - searchFieldX);
+        boolean showClear = searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH;
+        searchBox.setX(searchFieldX + 4);
+        searchBox.setWidth(Math.max(1, searchFieldWidth - 4 - (showClear ? 24 : 4)));
+        searchClearButton.setX(searchFieldX + searchFieldWidth - 21);
+        searchClearButton.visible = showClear && showActions();
+    }
+
+    private boolean isOverSearchField(double x, double y) {
+        return searchBox.visible && x >= searchFieldX && x < searchFieldX + searchFieldWidth
+            && y >= searchFieldY && y < searchFieldY + searchFieldHeight;
+    }
+
     private void updateControlLabels() {
         categoryFilterButton.setMessage(Component.translatable(sidebarWidth < 320
             ? "keyset.filter_categories_short" : "keyset.filter_categories"));
@@ -966,13 +1064,25 @@ public final class KeysetScreen extends ScaledScreen {
         allCategoryButton.setMessage(Component.translatable("keyset.sidebar_all"));
         allCategoryButton.setTooltip(Tooltip.create(Component.translatable(
             modFilterMode ? "keyset.mods_all" : "keyset.category_all")));
-        boolean shortFilterLabels = singlePane || conflictsButton.getWidth() < 56;
-        conflictsButton.setMessage(shortFilterLabels ? Component.literal("!")
-            : Component.translatable("keyset.conflicts_filter"));
-        conflictsButton.setTooltip(Tooltip.create(Component.translatable("keyset.conflicts_filter")));
+        Component conflictsLabel = countedLabel("keyset.conflicts_filter", conflictCount);
+        Component unboundLabel = countedLabel("keyset.filter_unbound", unboundCount);
+        // Chips are sized for the widest count they could show, so a changing count never moves the field.
+        int widestCount = Integer.parseInt("9".repeat(Math.max(2, Integer.toString(allMappings.size()).length())));
+        layoutSearchRow(countedLabel("keyset.conflicts_filter", widestCount),
+            countedLabel("keyset.filter_unbound", widestCount));
+        // Only the single-pane layout abbreviates; the counted message stays for narration.
+        conflictsButton.setMessage(conflictsLabel);
+        ((FlatButton) conflictsButton).icon = singlePane ? PixelPainter.Icon.WARN : null;
+        ((FlatButton) conflictsButton).iconCount = conflictCount > 0 ? Integer.toString(conflictCount) : "";
+        conflictsButton.setTooltip(Tooltip.create(conflictsLabel));
         setButtonState(conflictsButton, conflictsOnly ? VisualState.SELECTED : VisualState.NORMAL);
-        unboundButton.setMessage(shortFilterLabels ? Component.literal("U") : Component.translatable("keyset.filter_unbound"));
-        unboundButton.setTooltip(Tooltip.create(Component.translatable("keyset.filter_unbound")));
+        unboundButton.setMessage(unboundLabel);
+        if (singlePane) {
+            String shortUnbound = unboundCount > 0 ? "U " + unboundCount : "U";
+            if (font.width(shortUnbound) + 8 > unboundButton.getWidth()) shortUnbound = "U";
+            ((FlatButton) unboundButton).caption = Component.literal(shortUnbound);
+        }
+        unboundButton.setTooltip(Tooltip.create(unboundLabel));
         setButtonState(unboundButton, unboundOnly ? VisualState.SELECTED : VisualState.NORMAL);
         layoutButton.setMessage(layoutIndex < 0
             ? Component.translatable("keyset.layout_auto", keyboardLayout.id().toUpperCase(Locale.ROOT))
@@ -991,9 +1101,11 @@ public final class KeysetScreen extends ScaledScreen {
         bindingIndex = new BindingIndex<>(mappings, KeysetClient::binding, KeysetClient::bindingContextsConflict);
         mappingViews.clear();
         categoryCounts.clear();
+        changedMappings.clear();
         Map<String, ModFilter> modCounts = new HashMap<>();
         for (KeyMapping mapping : mappings) {
             Binding value = bindingIndex.binding(mapping);
+            if (!KeysetClient.isDefault(mapping, value)) changedMappings.add(mapping);
             Component name = KeysetClient.name(mapping);
             Component bindingLabel = bindingDisplay(value);
             var owner = KeysetClient.owner(mapping);
@@ -1016,8 +1128,10 @@ public final class KeysetScreen extends ScaledScreen {
             .comparing((KeyMapping mapping) -> KeysetClient.categoryLabel(mapping.getCategory()).getString(), String.CASE_INSENSITIVE_ORDER)
             .thenComparing(mapping -> mapping.getCategory().id().toString(), String.CASE_INSENSITIVE_ORDER)
             .thenComparing(mapping -> mappingViews.get(mapping).search().name(), String.CASE_INSENSITIVE_ORDER)).toList();
-        diagramIndex = new BindingIndex<>(allMappings.stream().filter(this::isMappingVisible).toList(),
-            bindingIndex::binding, KeysetClient::bindingContextsConflict);
+        List<KeyMapping> visibleMappings = allMappings.stream().filter(this::isMappingVisible).toList();
+        conflictCount = (int) visibleMappings.stream().filter(mapping -> bindingIndex.conflicts(mapping)).count();
+        unboundCount = (int) visibleMappings.stream().filter(mapping -> bindingIndex.binding(mapping).keys().isEmpty()).count();
+        diagramIndex = new BindingIndex<>(visibleMappings, bindingIndex::binding, KeysetClient::bindingContextsConflict);
         hiddenSections.clear();
         hiddenSections.addAll(categoryCounts.keySet());
         for (KeyMapping mapping : allMappings) if (isMappingVisible(mapping)) hiddenSections.remove(mapping.getCategory());
@@ -1082,9 +1196,10 @@ public final class KeysetScreen extends ScaledScreen {
             rowBindingButtons.get(slot).setY(rowY + 1);
             rowUnbindButtons.get(slot).setY(rowY);
             rowConflictButtons.get(slot).setY(rowY);
+            rowResetButtons.get(slot).setY(rowY);
             rowSectionButtons.get(slot).setY(rowY);
-            rowSectionHideButtons.get(slot).setY(rowY);
-            rowSectionUnbindButtons.get(slot).setY(rowY);
+            rowSectionHideButtons.get(slot).setY(rowY + sectionKeyInset());
+            rowSectionUnbindButtons.get(slot).setY(rowY + sectionKeyInset());
             ActionListEntry entry = slot < visibleRowCapacity() ? entryAt(slot) : null;
             KeyMapping mapping = entry == null || entry.isSection() ? null : entry.mapping();
             Button name = rowNameButtons.get(slot);
@@ -1095,19 +1210,21 @@ public final class KeysetScreen extends ScaledScreen {
             section.visible = sectionRow;
             rowSectionHideButtons.get(slot).visible = sectionRow;
             rowSectionUnbindButtons.get(slot).visible = sectionRow;
-            name.visible = binding.visible = clear.visible = mapping != null;
+            name.visible = binding.visible = mapping != null;
+            boolean unbound = mapping != null && bindingIndex.binding(mapping).keys().isEmpty();
+            clear.visible = mapping != null && !unbound;
+            rowResetButtons.get(slot).visible = rowResetFits && changedMappings.contains(mapping);
             conflict.visible = mapping != null && bindingIndex.conflicts(mapping);
             if (sectionRow) {
                 Component sectionName = KeysetClient.categoryLabel(entry.category());
-                boolean collapsed = isSectionCollapsed(entry.category());
                 boolean hidden = isSectionHidden(entry.category());
                 ((FlatButton) section).inactiveSection = hidden;
                 ((FlatButton) rowSectionUnbindButtons.get(slot)).inactiveSection = hidden;
                 Button hide = rowSectionHideButtons.get(slot);
-                hide.setMessage(Component.literal(hidden ? "+" : "-"));
+                hide.setMessage(Component.translatable(hidden ? "keyset.visibility_show" : "keyset.visibility_hide"));
+                ((FlatButton) hide).icon = hidden ? PixelPainter.Icon.PLUS : PixelPainter.Icon.MINUS;
                 hide.setTooltip(Tooltip.create(Component.translatable(hidden ? "keyset.section_restore" : "keyset.visibility_hide_section")));
-                String arrow = collapsed ? "▸" : "▾";
-                section.setMessage(Component.literal(arrow + "  " + sectionName.getString() + "  ·  " + entry.count())
+                section.setMessage(Component.literal(sectionName.getString() + "  ·  " + entry.count())
                     .append(hidden ? Component.translatable("keyset.section_hidden_suffix") : Component.empty()));
                 section.setTooltip(Tooltip.create(Component.translatable(hidden ? "keyset.section_hidden_tip" : "keyset.section_toggle_tip", sectionName)));
                 setButtonState(section, Objects.equals(category, entry.category()) ? VisualState.SELECTED : VisualState.NORMAL);
@@ -1124,6 +1241,7 @@ public final class KeysetScreen extends ScaledScreen {
                 ? nativeCapture.isEmpty() ? Component.translatable("keyset.press_key") : bindingDisplay(nativeCapture.preview())
                 : view.bindingLabel());
             setButtonState(name, selectedMapping == mapping ? VisualState.SELECTED : VisualState.NORMAL);
+            ((FlatButton) binding).freeKey = unbound;
             setButtonState(binding, selectedMapping == mapping ? VisualState.SELECTED
                 : bindingIndex.conflicts(mapping) ? VisualState.CONFLICT : VisualState.NORMAL);
             if (conflict.visible) {
@@ -1180,8 +1298,6 @@ public final class KeysetScreen extends ScaledScreen {
         int visibleCount = Math.max(1, categoryButtons.size());
         if (modFilterMode) modScroll = clampScroll(modScroll, searchedMods.size(), visibleCount);
         else categoryScroll = clampScroll(categoryScroll, searchedCategories.size(), visibleCount);
-        setButtonState(allCategoryButton, (modFilterMode ? modFilter == null : category == null)
-            ? VisualState.SELECTED : VisualState.NORMAL);
         sidebarButtonCounts.clear();
         for (int slot = 0; slot < categoryButtons.size(); slot++) {
             Button button = categoryButtons.get(slot);
@@ -1222,6 +1338,7 @@ public final class KeysetScreen extends ScaledScreen {
             if (button instanceof FlatButton flat) flat.inactiveSection = itemHidden;
             hideButton.visible = true;
             hideButton.setMessage(Component.literal(itemHidden ? "+" : "-"));
+            ((FlatButton) hideButton).icon = itemHidden ? PixelPainter.Icon.PLUS : PixelPainter.Icon.MINUS;
             hideButton.setTooltip(Tooltip.create(Component.translatable(itemHidden
                 ? "keyset.visibility_show_tip" : "keyset.visibility_hide_tip")));
             sidebarButtonCounts.put(button, count);
@@ -1258,13 +1375,15 @@ public final class KeysetScreen extends ScaledScreen {
         }
     }
 
-    private void refreshKeyboardButtons() {
+    /** Updates key states only, so following the hovered row does not rebuild tooltips. */
+    private void refreshKeyHighlights() {
         for (Map.Entry<Button, VirtualKey> entry : keyboardButtonKeys.entrySet()) {
             String key = keyName(entry.getValue());
             List<KeyMapping> visibleInputs = diagramIndex.forInput(key);
             boolean free = bindingIndex.forInput(key).isEmpty();
-            boolean selected = selectedMapping == null ? key.equals(virtualKeyFilter)
-                : bindingIndex.forInput(key).contains(selectedMapping);
+            boolean selected = selectedMapping != null ? bindingIndex.forInput(key).contains(selectedMapping)
+                : key.equals(virtualKeyFilter)
+                    || hoveredMapping != null && bindingIndex.forInput(key).contains(hoveredMapping);
             setButtonState(entry.getKey(), selected ? VisualState.SELECTED
                 : diagramIndex.keyConflicts(key) ? VisualState.CONFLICT
                 : visibleInputs.isEmpty() ? VisualState.NORMAL : VisualState.ASSIGNED);
@@ -1273,6 +1392,15 @@ public final class KeysetScreen extends ScaledScreen {
                 button.assignedKey = !visibleInputs.isEmpty();
                 button.inputConflict = diagramIndex.keyConflicts(key);
             }
+        }
+    }
+
+    private void refreshKeyboardButtons() {
+        refreshKeyHighlights();
+        for (Map.Entry<Button, VirtualKey> entry : keyboardButtonKeys.entrySet()) {
+            String key = keyName(entry.getValue());
+            List<KeyMapping> visibleInputs = diagramIndex.forInput(key);
+            boolean free = bindingIndex.forInput(key).isEmpty();
             Component tip = inputLabel(key).copy();
             if (free) tip = tip.copy().append("\n").append(Component.translatable("keyset.key_free"));
             else if (visibleInputs.size() > 1) tip = tip.copy().append("\n")
@@ -1280,6 +1408,7 @@ public final class KeysetScreen extends ScaledScreen {
             for (KeyMapping mapping : visibleInputs.stream().limit(4).toList()) {
                 tip = tip.copy().append("\n").append(KeysetClient.name(mapping));
             }
+            if (visibleInputs.size() > 4) tip = tip.copy().append("\n+" + (visibleInputs.size() - 4));
             entry.getKey().setTooltip(Tooltip.create(tip));
         }
     }
@@ -1287,7 +1416,12 @@ public final class KeysetScreen extends ScaledScreen {
     private void refreshProfileButtons() {
         List<Profile> profiles = currentProfiles();
         Profile active = KeysetClient.profiles().active();
-        profileCycleButton.setMessage(Component.literal((active == null ? "" : active.name()) + "  ▾"));
+        String caption = (active == null ? "" : active.name()) + "  ▾";
+        if (!singlePane) {
+            String prefixed = Component.translatable("keyset.profile").getString() + ": " + caption;
+            if (font.width(prefixed) + 12 <= profileCycleButton.getWidth()) caption = prefixed;
+        }
+        profileCycleButton.setMessage(Component.literal(caption));
         profileCycleButton.active = !profiles.isEmpty();
         renameProfileButton.active = active != null;
         deleteProfileButton.active = active != null && profiles.size() > 1;
@@ -1344,27 +1478,30 @@ public final class KeysetScreen extends ScaledScreen {
                 ? "keyset.profile_scope_detach_tip" : "keyset.profile_scope_attach_tip")));
             addRenderableWidget(scope);
 
-            int icon = 24, gap = 4;
+            int iconWidth = 24, gap = 4;
             int compareWidth = Math.min(78, Math.max(60, inner / 6));
-            int rowWidth = inner - compareWidth - 3 * icon - 4 * gap - 6;
+            int rowWidth = inner - compareWidth - 3 * iconWidth - 4 * gap - 6;
             for (int i = 0; i < count; i++) {
                 final int slot = i;
                 int y = listTop + i * ROW_STEP;
                 int x = left + rowWidth + gap;
                 rows.add(addRenderableWidget(styled(new FlatButton(left, y, rowWidth, 22, Component.empty(),
                     ignored -> select(slot)), ButtonStyle.LIST, false)));
-                compareButtons.add(addIcon(styled(new FlatButton(x, y, compareWidth, 22,
-                    Component.translatable("keyset.compare_profile"), ignored -> compare(slot)), ButtonStyle.TAB, true),
+                compareButtons.add(addIcon(new FlatButton(x, y, compareWidth, 22,
+                    Component.translatable("keyset.compare_profile"), ignored -> compare(slot)), ButtonStyle.TAB,
                     "keyset.compare_profile"));
                 x += compareWidth + gap;
-                autoButtons.add(addIcon(styled(new FlatButton(x, y, icon, 22, Component.empty(),
-                    ignored -> toggleAuto(slot)), ButtonStyle.QUIET, true), null));
-                x += icon + gap;
-                renameButtons.add(addIcon(styled(new FlatButton(x, y, icon, 22, Component.literal("✎"),
-                    ignored -> rename(slot)), ButtonStyle.QUIET, true), "keyset.profile_rename_full"));
-                x += icon + gap;
-                deleteButtons.add(addIcon(styled(new FlatButton(x, y, icon, 22, Component.literal("×"),
-                    ignored -> delete(slot)), ButtonStyle.QUIET, true), "keyset.profile_delete_short"));
+                autoButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
+                    Component.translatable("keyset.auto_profile"), ignored -> toggleAuto(slot)),
+                    PixelPainter.Icon.GLOBE), ButtonStyle.ICON, null));
+                x += iconWidth + gap;
+                renameButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
+                    Component.translatable("keyset.profile_rename_full"), ignored -> rename(slot)),
+                    PixelPainter.Icon.PENCIL), ButtonStyle.ICON, "keyset.profile_rename_full"));
+                x += iconWidth + gap;
+                deleteButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
+                    Component.translatable("keyset.profile_delete_short"), ignored -> delete(slot)),
+                    PixelPainter.Icon.TRASH), ButtonStyle.ICON, "keyset.profile_delete_short"));
             }
 
             int buttonGap = 4;
@@ -1379,7 +1516,8 @@ public final class KeysetScreen extends ScaledScreen {
             refresh();
         }
 
-        private Button addIcon(Button button, String tooltipKey) {
+        private Button addIcon(Button button, ButtonStyle style, String tooltipKey) {
+            styled(button, style, true);
             if (tooltipKey != null) button.setTooltip(Tooltip.create(Component.translatable(tooltipKey)));
             return addRenderableWidget(button);
         }
@@ -1409,8 +1547,7 @@ public final class KeysetScreen extends ScaledScreen {
                 renameButtons.get(i).visible = deleteButtons.get(i).visible = visible;
                 if (!visible) continue;
                 boolean active = Objects.equals(activeId, profile.id());
-                int badgeWidth = active ? font.width("✓ " + Component.translatable("keyset.profile_active_badge").getString()) + 14 : 0;
-                int nameWidth = Math.max(1, row.getWidth() - badgeWidth - 14);
+                int nameWidth = Math.max(1, row.getWidth() - 12);
                 String name = profile.name();
                 if (font.width(name) > nameWidth) {
                     name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
@@ -1421,12 +1558,11 @@ public final class KeysetScreen extends ScaledScreen {
                 compare.visible = !active && activeId != null;
                 Button auto = autoButtons.get(i);
                 boolean routed = context != null && profile.id().equals(KeysetClient.routedProfile(context.id()));
-                auto.active = context != null;
-                auto.setMessage(Component.literal(routed ? "✓" : "↗"));
-                auto.setTooltip(Tooltip.create(context == null
-                    ? Component.translatable("keyset.auto_profile_requires_world")
-                    : Component.translatable(routed ? "keyset.auto_profile_remove_tip" : "keyset.auto_profile_set_tip",
-                        context.label())));
+                // Without a world there is nothing to route; the status line under the list says so.
+                auto.visible = context != null;
+                auto.setMessage(Component.translatable(routed ? "keyset.auto_profile_set" : "keyset.auto_profile"));
+                if (context != null) auto.setTooltip(Tooltip.create(Component.translatable(
+                    routed ? "keyset.auto_profile_remove_tip" : "keyset.auto_profile_set_tip", context.label())));
                 setButtonState(auto, routed ? VisualState.SELECTED : VisualState.NORMAL);
                 deleteButtons.get(i).active = profiles.size() > 1;
             }
@@ -1557,13 +1693,17 @@ public final class KeysetScreen extends ScaledScreen {
                 Profile profile = profileAt(i);
                 Button row = rows.get(i);
                 if (!row.visible || profile == null || !Objects.equals(activeId, profile.id())) continue;
-                String badge = "✓ " + Component.translatable("keyset.profile_active_badge").getString();
-                int badgeWidth = font.width(badge) + 10;
-                int badgeX = row.getX() + row.getWidth() - badgeWidth - 4;
-                int badgeY = row.getY() + 4;
-                graphics.fill(badgeX, badgeY, badgeX + badgeWidth, badgeY + 14, 0xA0152622);
-                graphics.outline(badgeX, badgeY, badgeWidth, 14, UiTheme.accent());
-                graphics.text(font, badge, badgeX + 5, badgeY + 3, UiTheme.accentText(), false);
+                String active = Component.translatable("keyset.profile_active_badge").getString();
+                // The active row has no Compare button, so a key held down takes its place.
+                Button column = compareButtons.get(i);
+                var look = PixelPainter.button(graphics::fill, column.getX(), column.getY(), column.getWidth(),
+                    column.getHeight(), UiTheme.currentPalette(), PixelPainter.Kind.TAB, false, true, true, false);
+                int room = Math.max(1, column.getWidth() - 8);
+                if (font.width(active) > room) {
+                    active = font.plainSubstrByWidth(active, Math.max(1, room - font.width("…"))) + "…";
+                }
+                graphics.text(font, active, column.getX() + (column.getWidth() - font.width(active)) / 2,
+                    column.getY() + look.dy(), look.color(), false);
             }
         }
     }
@@ -1820,8 +1960,26 @@ public final class KeysetScreen extends ScaledScreen {
     private void unbindMappingAt(int slot) {
         KeyMapping mapping = mappingAt(slot);
         if (mapping == null) return;
-        selectedMapping = mapping;
-        unbindSelected();
+        Binding cleared = new Binding(InputConstants.UNKNOWN.getName(), false, false, false, false);
+        editRow(mapping, () -> KeysetClient.bind(mapping, cleared));
+    }
+
+    private void resetMappingAt(int slot) {
+        KeyMapping mapping = mappingAt(slot);
+        if (mapping == null) return;
+        editRow(mapping, () -> KeysetClient.reset(mapping));
+    }
+
+    /** A row button edits its own action; another action's selection or capture stays as it is. */
+    private void editRow(KeyMapping mapping, IoAction edit) {
+        boolean wasSelected = selectedMapping == mapping;
+        if (!runAction(edit)) return;
+        if (wasSelected) clearSelection();
+        setFocused(null);
+        if (capturing && !wasSelected) return;
+        statusMessage = Component.translatable("keyset.saved_binding", KeysetClient.name(mapping),
+            bindingDisplay(bindingIndex.binding(mapping)));
+        statusIsError = false;
     }
 
     private void inspectConflictAt(int slot) {
@@ -2092,24 +2250,25 @@ public final class KeysetScreen extends ScaledScreen {
     private void drawCard(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) return;
         graphics.fill(x, y, x + w, y + h, UiTheme.panel());
-        graphics.fill(x, y, x + w, y + 1, UiTheme.border());
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        AppearancePalette palette = UiTheme.currentPalette();
+        // Header and footer bands: nothing is drawn straight on the world.
+        graphics.fill(0, 0, width, singlePane ? viewport.contentTop() - 2 : 57, palette.panel());
+        graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 47, width, height, palette.panel());
         if (singlePane) {
             KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
-            graphics.text(font, "KEYSET", 32, 7, 0xFFFFFFFF, true);
-            graphics.text(font, KeysetBranding.VERSION, 32, 19, 0xFFB2B7B5, true);
-            graphics.fill(8, viewport.contentTop() - 2, width - 8, viewport.contentTop() - 1, UiTheme.border());
-            graphics.fill(8, viewport.footerY() - 6, width - 8, viewport.footerY() - 5, UiTheme.border());
+            graphics.text(font, "KEYSET", 32, 7, palette.text(), false);
+            graphics.text(font, KeysetBranding.VERSION, 32, 19, palette.muted(), false);
+            PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 4, doneButton.getY() + 4,
+                doneButton.getHeight() - 8, palette);
         } else {
-            KeysetBranding.drawLogo(graphics, 16, 17, 30, 30);
-            graphics.text(font, "KEYSET", 53, 20, 0xFFFFFFFF, true);
-            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 53, 36, 0xFFB2B7B5, true);
-            graphics.text(font, Component.translatable("keyset.profile"), profileCycleButton.getX(), 12, 0xFFB2B7B5, true);
-            graphics.fill(16, 57, width - 16, 58, UiTheme.border());
-            graphics.fill(16, height - 48, width - 16, height - 47, UiTheme.border());
+            KeysetBranding.drawLogo(graphics, 12, 21, 34, 34);
+            graphics.text(font, "KEYSET", 52, 28, palette.text(), false);
+            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 39, palette.muted(), false);
+            PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
         }
 
         if (!singlePane) graphics.enableScissor(sidebarX, 64, sidebarX + sidebarWidth, height - 52);
@@ -2120,11 +2279,11 @@ public final class KeysetScreen extends ScaledScreen {
             if (mouseMode) {
                 int bottom = singlePane ? viewport.inputControlsY() - 6 : summaryY - 22;
                 graphics.fill(sidebarX + 8, keyboardPanelY - 4, sidebarX + sidebarWidth - (maxLeftScroll > 0 ? 14 : 8),
-                    bottom + 4, 0x38000000);
+                    bottom + 4, palette.panelLight());
             } else if (keyboardDiagram != null) {
                 KeyboardDiagramLayout.Rect bounds = keyboardDiagram.bounds();
                 graphics.fill(bounds.x() - 4, bounds.y() - 4, bounds.x() + bounds.width() + 4,
-                    bounds.y() + bounds.height() + 4, 0x38000000);
+                    bounds.y() + bounds.height() + 4, palette.panelLight());
             }
         }
         if (showCategories() && singlePane) {
@@ -2136,6 +2295,10 @@ public final class KeysetScreen extends ScaledScreen {
             int lineEnd = maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12;
             graphics.fill(sidebarX + 12, categoryCardY, lineEnd, categoryCardY + 1, UiTheme.border());
         }
+        if (showCategories() && sidebarSearchBox != null && sidebarSearchBox.visible) {
+            PixelPainter.textField(graphics::fill, sidebarSearchBox.getX() - 4, sidebarSearchBox.getY() - 5,
+                sidebarSearchBox.getWidth() + 8, 18, palette, sidebarSearchBox.isFocused());
+        }
         if (!singlePane) graphics.disableScissor();
         if (showActions()) drawCard(graphics, mainX, singlePane ? viewport.contentTop() : 64, mainWidth,
             singlePane ? listBottom - viewport.contentTop() : height - 54 - 64);
@@ -2144,10 +2307,11 @@ public final class KeysetScreen extends ScaledScreen {
         boolean dividerHover = mouseX >= dividerX - 5 && mouseX <= dividerX + 5
             && mouseY >= 64 && mouseY <= height - 52;
         graphics.fill(dividerX - 1, 64, dividerX + 1, height - 52,
-            dividerDragging || dividerHover ? UiTheme.accent() : UiTheme.border());
+            dividerDragging || dividerHover ? palette.accentBar() : UiTheme.border());
         graphics.fill(dividerX - 3, height / 2 - 14, dividerX + 3, height / 2 + 14,
-            dividerDragging || dividerHover ? (UiTheme.accent() & 0xFFFFFF) | 0xC0000000 : UiTheme.keyEdge());
+            dividerDragging || dividerHover ? palette.accentBar() : UiTheme.keyEdge());
         }
+        KeyMapping rowUnderMouse = null;
         if (showActions()) {
         if (!singlePane && viewport.searchY() > listTitleY) {
         Component listTitle = virtualKeyFilter == null ? Component.translatable("keyset.bindings")
@@ -2156,12 +2320,8 @@ public final class KeysetScreen extends ScaledScreen {
         Component count = Component.translatable("keyset.binding_count", filteredMappings.size());
         graphics.text(font, count, mainX + mainWidth - 12 - font.width(count), listTitleY, UiTheme.muted(), false);
         }
-        int searchLeft = mainX + (singlePane ? 4 : 8);
-        int searchRight = Math.min(mainX + mainWidth - 8, searchLeft + searchBox.getWidth() + 30);
-        graphics.fill(searchLeft, searchY - (singlePane ? 2 : 4), searchRight,
-            searchY + viewport.searchHeight() + (singlePane ? 2 : -1), UiTheme.control());
-        graphics.fill(searchLeft, searchY + viewport.searchHeight() - 1, searchRight,
-            searchY + viewport.searchHeight(), searchBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+        PixelPainter.textField(graphics::fill, searchFieldX, searchFieldY, searchFieldWidth, searchFieldHeight,
+            palette, searchBox.isFocused());
         if (!singlePane) {
             graphics.text(font, Component.translatable("keyset.action_column"), mainX + 16, listTop - 16, UiTheme.muted(), false);
             if (!rowBindingButtons.isEmpty()) graphics.text(font, Component.translatable("keyset.key_column"),
@@ -2173,23 +2333,26 @@ public final class KeysetScreen extends ScaledScreen {
             if (entry != null && entry.isSection()) {
                 int y = listTop + i * rowHeight;
                 int left = mainX + 8, right = mainX + mainWidth - 12;
-                boolean hovered = mouseX >= left && mouseX < right && mouseY >= y && mouseY < y + rowHeight - 2;
-                graphics.fill(left, y, right, y + rowHeight - 2, hovered ? UiTheme.control() : UiTheme.panel());
-                graphics.fill(left + 6, y + rowHeight - 3, right - 6, y + rowHeight - 2,
-                    Objects.equals(category, entry.category()) ? UiTheme.accent() : UiTheme.border());
+                boolean hovered = mouseX >= left && mouseX < right && mouseY >= y && mouseY < y + rowHeight;
+                PixelPainter.section(graphics::fill, left, y, right - left, rowHeight - 2, palette, hovered,
+                    Objects.equals(category, entry.category()), isSectionHidden(entry.category()),
+                    !isSectionCollapsed(entry.category()));
                 continue;
             }
             KeyMapping mapping = mappingAt(i);
             if (mapping == null) continue;
             int y = listTop + i * rowHeight;
             boolean hovered = mouseX >= mainX + 8 && mouseX < mainX + mainWidth - 12
-                && mouseY >= y && mouseY < y + rowHeight - 2;
+                && mouseY >= y && mouseY < y + rowHeight;
             boolean cursor = cursorMapping == mapping;
-            int color = selectedMapping == mapping ? UiTheme.selected() : hovered || cursor ? UiTheme.panelLight()
-                : (bindingScroll + i) % 2 == 0 ? UiTheme.row() : UiTheme.rowAlternate();
-            graphics.fill(mainX + 8, y, mainX + mainWidth - 12, y + rowHeight - 2, color);
-            if (selectedMapping == mapping) graphics.fill(mainX + 8, y, mainX + 10, y + rowHeight - 2, UiTheme.accent());
-            else if (cursor) graphics.outline(mainX + 8, y, mainX + mainWidth - 20, rowHeight - 2, UiTheme.accent());
+            boolean selected = selectedMapping == mapping;
+            if (hovered) rowUnderMouse = mapping;
+            PixelPainter.listRow(graphics::fill, mainX + 8, y, mainWidth - 20, rowHeight - 2, palette,
+                (bindingScroll + i) % 2 == 0 ? PixelPainter.Zebra.EVEN : PixelPainter.Zebra.ODD,
+                hovered || cursor, selected, cursor);
+            ((FlatButton) rowUnbindButtons.get(i)).rowShown = hovered || selected || cursor;
+            ((FlatButton) rowResetButtons.get(i)).rowShown = hovered || selected || cursor;
+            ((FlatButton) rowConflictButtons.get(i)).rowShown = hovered || selected || cursor;
         }
         if (filteredMappings.isEmpty()) {
             Component empty = virtualKeyFilter == null ? Component.translatable("keyset.no_bindings")
@@ -2204,6 +2367,10 @@ public final class KeysetScreen extends ScaledScreen {
             drawScrollbar(graphics, mainX + mainWidth - 8, listTop, trackHeight, thumbY, thumbHeight,
                 actionsBarDragging || actionsBarHit(mouseX, mouseY));
         }
+        }
+        if (rowUnderMouse != hoveredMapping) {
+            hoveredMapping = rowUnderMouse;
+            refreshKeyHighlights();
         }
 
         if (!singlePane) graphics.enableScissor(sidebarX, 64, sidebarX + sidebarWidth, height - 52);
@@ -2254,7 +2421,7 @@ public final class KeysetScreen extends ScaledScreen {
         }
         Component footer = statusMessage != null ? statusMessage : Component.translatable("keyset.footer_hint");
         if (!singlePane) drawText(graphics, footer, sidebarX + 2, height - 31, sidebarWidth - 4,
-            statusIsError ? 0xFFFF8A8A : 0xFFB2B7B5);
+            statusIsError ? palette.red() : palette.muted());
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (showCategories()) {
             int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
@@ -2298,6 +2465,11 @@ public final class KeysetScreen extends ScaledScreen {
             clearSelection();
         }
         boolean handled = super.mouseClicked(event, doubleClick);
+        // The field is taller than the edit box inside it; its margin focuses the box too.
+        if (!handled && event.button() == InputConstants.MOUSE_BUTTON_LEFT && isOverSearchField(event.x(), event.y())) {
+            setFocused(searchBox);
+            return true;
+        }
         if (capturing && !handled) {
             int button = event.button();
             String key = InputConstants.Type.MOUSE.getOrCreate(button).getName();
@@ -2397,7 +2569,7 @@ public final class KeysetScreen extends ScaledScreen {
 
     private boolean isNavigationAt(double x, double y) {
         if (compactTabs.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        if (searchBox.isMouseOver(x, y) || conflictsButton.isMouseOver(x, y)
+        if (isOverSearchField(x, y) || conflictsButton.isMouseOver(x, y)
             || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.visible && sidebarSearchBox.isMouseOver(x, y))
             || allCategoryButton.isMouseOver(x, y) || categoryFilterButton.isMouseOver(x, y)
             || modFilterButton.isMouseOver(x, y) || profileCycleButton.isMouseOver(x, y)
@@ -2715,8 +2887,8 @@ public final class KeysetScreen extends ScaledScreen {
             int x = (width - panelWidth) / 2;
             int y = (height - panelHeight) / 2;
             drawCard(graphics, x, y, panelWidth, panelHeight);
-            graphics.fill(x + 12, y + 31, x + panelWidth - 12, y + 55, UiTheme.control());
-            graphics.fill(x + 12, y + 54, x + panelWidth - 12, y + 55, nameBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+            PixelPainter.textField(graphics::fill, x + 12, y + 31, panelWidth - 24, 24, UiTheme.currentPalette(),
+                nameBox.isFocused());
             graphics.text(font, dialogTitle, x + 13, y + 12, UiTheme.text());
             if (error != null) graphics.text(font, error, x + 13, y + 87, UiTheme.red());
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -2724,7 +2896,7 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private enum VisualState { NORMAL, ASSIGNED, SELECTED, CONFLICT }
-    private enum ButtonStyle { ACTION, PRIMARY, TAB, KEYCAP, ROW, SECTION, SECTION_ACTION, BINDING, QUIET, LIST }
+    private enum ButtonStyle { ACTION, PRIMARY, TAB, KEYCAP, ROW, SECTION, BINDING, QUIET, BARE, ICON, DANGER, LIST }
 
     private static final class FlatButton extends Button {
         private VisualState visualState = VisualState.NORMAL;
@@ -2736,6 +2908,14 @@ public final class KeysetScreen extends ScaledScreen {
         private boolean freeKey, assignedKey, inputConflict;
         private boolean inactiveSection;
         private String keyboardInput;
+        /** Drawn instead of the label; the message stays for narration. */
+        private PixelPainter.Icon icon;
+        /** Shorter text painted in place of the message, which narration still reads in full. */
+        private Component caption;
+        /** Optional count drawn after the icon when it fits. */
+        private String iconCount = "";
+        /** Row controls that are painted only while their row is highlighted or they hold focus. */
+        private boolean rowOnly, rowShown;
 
         private FlatButton(int x, int y, int width, int height, Component message, OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
@@ -2754,8 +2934,6 @@ public final class KeysetScreen extends ScaledScreen {
             boolean hover = isHoveredOrFocused() && active;
             boolean selected = visualState == VisualState.SELECTED;
             boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
-            int color = !active ? 0x70FFFFFF : conflict ? UiTheme.red()
-                : selected && (style == ButtonStyle.TAB || style == ButtonStyle.QUIET || style == ButtonStyle.LIST) ? UiTheme.accentText() : UiTheme.text();
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (mouseControl != null) {
                 isHovered = isHovered && isMouseOver(mouseX, mouseY);
@@ -2765,49 +2943,82 @@ public final class KeysetScreen extends ScaledScreen {
                         conflict, isFocused(), freeKey), mouseArtwork);
                 return;
             }
-            if (style == ButtonStyle.LIST && inactiveSection) color = (UiTheme.muted() & 0xFFFFFF) | 0x88000000;
+            if (rowOnly && !rowShown && !isFocused()) return;
+            AppearancePalette palette = UiTheme.currentPalette();
+            Font font = Minecraft.getInstance().font;
+            String label = (caption != null ? caption : getMessage()).getString();
             if (style == ButtonStyle.KEYCAP) {
                 var state = new KeycapPainter.State(hover, selected, assignedKey, conflict, isFocused(), freeKey);
-                KeycapPainter.draw(graphics::fill, x, y, w, h, UiTheme.currentPalette(), state);
-                color = KeycapPainter.labelColor(UiTheme.currentPalette(), state);
-            } else if (style == ButtonStyle.ROW) {
-                // The screen highlights the whole action row, including its controls.
-            } else if (style == ButtonStyle.SECTION || style == ButtonStyle.SECTION_ACTION) {
-                // One background and underline span the title and both section controls.
-                color = selected ? UiTheme.accentText() : hover ? UiTheme.text() : UiTheme.muted();
-                if (inactiveSection) color = (UiTheme.muted() & 0xFFFFFF) | 0x88000000;
-            } else {
-                int fill = selected ? UiTheme.selected() : hover ? UiTheme.hover() : UiTheme.control();
-                if (style == ButtonStyle.BINDING && !selected) {
-                    fill = conflict ? hover ? UiTheme.conflictHover() : UiTheme.conflictSurface() : hover ? UiTheme.hover() : UiTheme.row();
-                }
-                if (!active) fill = 0x40000000;
-                fill = UiTheme.widgetSurface(fill);
-                if (style != ButtonStyle.LIST || hover || selected || UiTheme.text() == 0xFF000000) {
-                    graphics.fill(x, y, x + w, y + h, fill);
-                }
-                if (style == ButtonStyle.BINDING) {
-                    graphics.fill(x, y + h - 1, x + w, y + h, conflict ? 0xFF865858 : UiTheme.keyShadow());
-                }
-                if (active && (selected || style == ButtonStyle.PRIMARY)) {
-                    graphics.fill(x, y + h - 2, x + w, y + h, UiTheme.accent());
-                }
-            }
-            if (active && isFocused()) graphics.outline(x, y, w, h, UiTheme.text());
-            Font font = Minecraft.getInstance().font;
-            String label = getMessage().getString();
-            if (style == ButtonStyle.KEYCAP) {
+                KeycapPainter.draw(graphics::fill, x, y, w, h, palette, state);
+                if (active && isFocused()) PixelPainter.outline4(graphics::fill, x, y, w, h, palette.text());
                 KeycapRenderer.drawKey(graphics, font, keyboardInput, label,
-                    KeycapPainter.faceBounds(x, y, w, h), color, 0.25f, KeysetClient.appearance().keyboardPresentation());
+                    KeycapPainter.faceBounds(x, y, w, h, state.selected()), KeycapPainter.labelColor(palette, state),
+                    0.25f, KeysetClient.appearance().keyboardPresentation());
                 return;
             }
-            int inset = style == ButtonStyle.SECTION ? 18 : centered ? 8 : 12;
+            int color;
+            if (style == ButtonStyle.ICON && icon != null) {
+                // A control at the side of a row is just its glyph; the pointer or keyboard focus tints the spot.
+                boolean lit = active && (hover || isFocused());
+                if (lit) graphics.fill(x, y, x + w, y + h, palette.panelLight());
+                int tint = !active ? palette.disabledText()
+                    : icon == PixelPainter.Icon.WARN || lit && icon == PixelPainter.Icon.TRASH ? palette.red()
+                    : visualState == VisualState.SELECTED ? palette.accentBar()
+                    : lit ? palette.text() : palette.muted();
+                PixelPainter.icon(graphics::fill, icon, x + (w - icon.width()) / 2, y + (h - icon.height()) / 2, tint);
+                return;
+            }
+            if (style == ButtonStyle.ROW || style == ButtonStyle.SECTION) {
+                // The screen paints the whole action or section row, including its controls.
+                if (style == ButtonStyle.ROW) {
+                    color = !active ? palette.disabledText() : conflict ? palette.red()
+                        : selected ? palette.accentText() : palette.text();
+                } else {
+                    color = PixelPainter.sectionLabel(palette, h, hover, selected, inactiveSection).color();
+                }
+                if (active && isFocused()) {
+                    PixelPainter.outline4(graphics::fill, x, y, w, h, palette.text());
+                }
+            } else if (style == ButtonStyle.BARE) {
+                // No face, rule or outline: hover and focus only brighten the glyph.
+                color = hover ? palette.text() : palette.muted();
+            } else if (style == ButtonStyle.BINDING) {
+                color = PixelPainter.binding(graphics::fill, x, y, w, h, palette, hover, selected, active,
+                    isFocused(), freeKey, conflict).color();
+            } else {
+                PixelPainter.Kind kind = switch (style) {
+                    case PRIMARY -> PixelPainter.Kind.PRIMARY;
+                    case TAB -> PixelPainter.Kind.TAB;
+                    case QUIET -> PixelPainter.Kind.QUIET;
+                    case DANGER -> PixelPainter.Kind.DANGER;
+                    case LIST -> PixelPainter.Kind.LIST;
+                    default -> PixelPainter.Kind.ACTION;
+                };
+                color = PixelPainter.button(graphics::fill, x, y, w, h, palette, kind, hover, selected, active,
+                    isFocused()).color();
+                if (active && conflict) color = palette.red();
+                if (style == ButtonStyle.LIST && inactiveSection) color = palette.disabledText();
+            }
+            if (icon != null) {
+                int countWidth = iconCount.isEmpty() ? 0 : font.width(iconCount) + 3;
+                if (countWidth > 0 && icon.width() + countWidth + 4 <= w) {
+                    int iconX = x + (w - icon.width() - countWidth) / 2;
+                    PixelPainter.icon(graphics::fill, icon, iconX, y + (h - icon.height()) / 2, color);
+                    graphics.text(font, iconCount, iconX + icon.width() + 3, y + (h - font.lineHeight) / 2,
+                        color, false);
+                } else {
+                    PixelPainter.iconCentered(graphics::fill, icon, x, y, w, h, color);
+                }
+                return;
+            }
+            boolean sectionTitle = style == ButtonStyle.SECTION;
+            int inset = sectionTitle ? PixelPainter.SECTION_LABEL_INSET + 2 : centered ? 8 : 12;
             int available = Math.max(1, w - inset);
             if (font.width(label) > available) {
                 label = font.plainSubstrByWidth(label, Math.max(1, available - font.width("…"))) + "…";
             }
             int textX = centered ? x + (w - font.width(label)) / 2
-                : x + (style == ButtonStyle.SECTION ? 10 : 6);
+                : x + (sectionTitle ? PixelPainter.SECTION_LABEL_INSET : 6);
             int textY = y + (h - font.lineHeight) / 2;
             graphics.text(font, label, textX, textY, color, false);
         }

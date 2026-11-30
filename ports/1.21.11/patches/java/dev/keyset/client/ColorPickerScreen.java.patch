@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/ColorPickerScreen.java
 +++ b/dev/keyset/client/ColorPickerScreen.java
-@@ -10,7 +10,7 @@
+@@ -11,7 +11,7 @@
  import java.util.Locale;
  import java.util.function.IntConsumer;
  import java.util.function.IntFunction;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.AbstractSliderButton;
  import net.minecraft.client.gui.components.AbstractWidget;
  import net.minecraft.client.gui.components.EditBox;
-@@ -200,7 +200,7 @@
+@@ -201,7 +201,7 @@
      }
  
      @Override
@@ -18,17 +18,15 @@
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, innerWidth, UiTheme.text());
          boolean colorsVisible = !pickerLayout.pagedPreview() || !previewPage;
-@@ -225,27 +225,27 @@
+@@ -226,26 +226,26 @@
              drawPreview(graphics, rightX, chipsY, previewWidth, chipsHeight, originalColor);
              int nextX = rightX + previewWidth + previewGap;
              drawPreview(graphics, nextX, chipsY, rightX + rightWidth - nextX, chipsHeight, selection.rgb());
 -            graphics.text(font, ">", rightX + previewWidth + 3, chipsY + (chipsHeight - font.lineHeight) / 2,
 +            graphics.drawString(font, ">", rightX + previewWidth + 3, chipsY + (chipsHeight - font.lineHeight) / 2,
                      UiTheme.muted(), false);
-             graphics.fill(innerX, hexY, innerX + leftWidth, hexY + 20, UiTheme.widgetSurface(UiTheme.control()));
--            graphics.outline(innerX, hexY, leftWidth, 20,
-+            graphics.renderOutline(innerX, hexY, leftWidth, 20,
-                     invalidHex ? UiTheme.red() : hexBox.isFocused() ? UiTheme.accent() : UiTheme.border());
+             PixelPainter.textField(graphics::fill, innerX, hexY, leftWidth, 20, UiTheme.currentPalette(),
+                     hexBox.isFocused(), invalidHex);
 -            graphics.text(font, "#", innerX + 5, hexY + 5, UiTheme.muted(), false);
 +            graphics.drawString(font, "#", innerX + 5, hexY + 5, UiTheme.muted(), false);
          }
@@ -64,19 +62,17 @@
              int steps = Math.min(48, getWidth());
              for (int i = 0; i < steps; i++) {
                  double saturation = i / (double) Math.max(1, steps - 1);
-@@ -269,9 +269,9 @@
+@@ -269,8 +269,8 @@
              }
              int markerX = getX() + (int) Math.round(selection.saturation() * (getWidth() - 1));
              int markerY = getY() + (int) Math.round((1 - selection.brightness()) * (getHeight() - 1));
 -            graphics.outline(markerX - 3, markerY - 3, 7, 7, 0xFF000000);
 -            graphics.outline(markerX - 2, markerY - 2, 5, 5, 0xFFFFFFFF);
--            graphics.outline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
 +            graphics.renderOutline(markerX - 3, markerY - 3, 7, 7, 0xFF000000);
 +            graphics.renderOutline(markerX - 2, markerY - 2, 5, 5, 0xFFFFFFFF);
-+            graphics.renderOutline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
-                     isFocused() ? UiTheme.accent() : UiTheme.border());
+             PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2,
+                     isFocused() ? UiTheme.currentPalette().accentBar() : UiTheme.border());
              handleCursor(graphics);
-         }
 @@ -323,7 +323,7 @@
          protected void applyValue() { changeSelection(selection.withHue(Math.min(Math.nextDown(1.0), value)), true); }
  
@@ -86,22 +82,13 @@
              int trackWidth = Math.max(1, getWidth() - 8);
              int steps = Math.min(60, trackWidth);
              for (int i = 0; i < steps; i++) {
-@@ -332,7 +332,7 @@
-                         getX() + 4 + (i + 1) * trackWidth / steps, getBottom() - 2, 0xFF000000 | rgb);
-             }
-             drawHandle(graphics, getX() + 4 + (int) Math.round(value * trackWidth), getY() + 1, getHeight() - 2);
--            if (isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
-+            if (isFocused()) graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
-             handleCursor(graphics);
-         }
-     }
-@@ -357,11 +357,11 @@
+@@ -360,11 +360,11 @@
          protected void applyValue() { changeSelection(selection.withChannel(shift, (int) Math.round(value * 255)), true); }
  
          @Override
 -        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 +        public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-             graphics.fill(getX(), getY(), getRight(), getBottom(), UiTheme.widgetSurface(UiTheme.control()));
+             graphics.fill(getX(), getY(), getRight(), getBottom(), UiTheme.currentPalette().sink());
 -            graphics.text(font, label, getX() + 4, getY() + 2, UiTheme.text(), false);
 +            graphics.drawString(font, label, getX() + 4, getY() + 2, UiTheme.text(), false);
              String number = Integer.toString(selection.channel(shift));
@@ -110,13 +97,7 @@
              int trackWidth = Math.max(1, getWidth() - 8);
              int steps = Math.min(32, trackWidth);
              for (int i = 0; i < steps; i++) {
-@@ -371,14 +371,14 @@
-                         getX() + 4 + (i + 1) * trackWidth / steps, getBottom() - 2, 0xFF000000 | rgb);
-             }
-             drawHandle(graphics, getX() + 4 + (int) Math.round(value * trackWidth), getBottom() - 10, 9);
--            if (isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
-+            if (isFocused()) graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), UiTheme.accent());
-             handleCursor(graphics);
+@@ -382,9 +382,9 @@
          }
      }
  
