@@ -1,0 +1,20 @@
+--- a/dev/keyset/client/KeysetToast.java
++++ b/dev/keyset/client/KeysetToast.java
+@@ -2,7 +2,7 @@
+ 
+ import dev.keyset.editor.PixelPainter;
+ import net.minecraft.client.gui.Font;
+-import net.minecraft.client.gui.GuiGraphicsExtractor;
++import net.minecraft.client.gui.GuiGraphics;
+ import net.minecraft.network.chat.Component;
+ 
+ /**
+@@ -32,7 +32,7 @@
+     }
+ 
+     /** Draws the plate with its top-left corner at x, y and returns false when it has already faded out. */
+-    static boolean draw(GuiGraphicsExtractor graphics, Font font, Component text, Kind kind,
++    static boolean draw(GuiGraphics graphics, Font font, Component text, Kind kind,
+                         long ageMillis, long holdMillis, int x, int y, int maxWidth) {
+         if (!visible(ageMillis, holdMillis)) return false;
+         double opacity = opacity(ageMillis, holdMillis);

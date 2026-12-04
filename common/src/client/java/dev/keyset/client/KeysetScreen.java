@@ -486,6 +486,10 @@ public final class KeysetScreen extends ScaledScreen {
         // Minecraft's own "Options" label, so it reads right in every language.
         appearanceButton = styled(addButton(Component.translatable("options.title"), width - 100, 8,
             84, 24, button -> openPersonalization()), ButtonStyle.QUIET, true);
+        // The gear sits before the label; on a button too narrow for both, the gear is drawn alone.
+        icon(appearanceButton, PixelPainter.Icon.SETTINGS);
+        ((FlatButton) appearanceButton).iconCount = Component.translatable("options.title").getString();
+        appearanceButton.setTooltip(Tooltip.create(Component.translatable("options.title")));
         // The profile actions sit right next to the picker they act on, not at the far edge of the window.
         int available = width - 106 - x;
         int pickerWidth = Math.max(48, Math.min(240, available - groupWidth - 8));
@@ -2837,13 +2841,13 @@ public final class KeysetScreen extends ScaledScreen {
 
         @Override
         protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            boolean hover = isHoveredOrFocused() && active;
+            boolean hover = isHovered() && active;
             boolean selected = visualState == VisualState.SELECTED;
             boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             if (mouseControl != null) {
                 isHovered = isHovered && isMouseOver(mouseX, mouseY);
-                hover = active && (isHovered || isFocused());
+                hover = active && isHovered;
                 MouseDiagramRenderer.button(graphics, Minecraft.getInstance().font, getMessage(), mouseControl,
                     new Rect(x, y, w, h), new State(hover, selected, assignedKey,
                         conflict, isFocused(), freeKey), mouseArtwork);
@@ -2856,7 +2860,6 @@ public final class KeysetScreen extends ScaledScreen {
             if (style == ButtonStyle.KEYCAP) {
                 var state = new KeycapPainter.State(hover, selected, assignedKey, conflict, isFocused(), freeKey);
                 KeycapPainter.draw(graphics::fill, x, y, w, h, palette, state);
-                if (active && isFocused()) PixelPainter.outline4(graphics::fill, x, y, w, h, palette.text());
                 KeycapRenderer.drawKey(graphics, font, keyboardInput, label,
                     KeycapPainter.faceBounds(x, y, w, h, state.selected()), KeycapPainter.labelColor(palette, state),
                     0.25f, KeysetClient.appearance().keyboardPresentation());
@@ -2881,9 +2884,6 @@ public final class KeysetScreen extends ScaledScreen {
                         : selected ? palette.accentText() : palette.text();
                 } else {
                     color = PixelPainter.sectionLabel(palette, h, hover, selected, inactiveSection).color();
-                }
-                if (active && isFocused()) {
-                    PixelPainter.outline4(graphics::fill, x, y, w, h, palette.text());
                 }
             } else if (style == ButtonStyle.BARE) {
                 // No face, rule or outline: hover and focus only brighten the glyph.

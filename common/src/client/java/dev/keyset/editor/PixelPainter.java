@@ -41,7 +41,7 @@ public final class PixelPainter {
     public enum Icon {
         CLOSE("close"), PENCIL("edit"), TRASH("delete"), PLUS("add"), MINUS("minus"), UNDO("undo"),
         RESET("reset"), CHEVRON_DOWN("arrow_down"), CHEVRON_RIGHT("arrow_right"), WARN("warning"), GLOBE("auto"),
-        EXPORT("export");
+        EXPORT("export"), SETTINGS("settings");
 
         private final int width, height;
         private final boolean[] pixels;
@@ -109,8 +109,9 @@ public final class PixelPainter {
      */
     public static Label button(Canvas canvas, int x, int y, int width, int height, AppearancePalette palette,
                                Kind kind, boolean hover, boolean selected, boolean active, boolean focused) {
-        boolean focus = active && focused;
-        boolean lit = active && (hover || focused);
+        // The white edge belongs to the pointer alone: keyboard focus left behind by a click does not light a key.
+        boolean focus = false;
+        boolean lit = active && hover;
         if (kind == Kind.ROW || kind == Kind.LIST) {
             Zebra zebra = kind == Kind.ROW ? Zebra.EVEN : Zebra.NONE;
             Label label = listRow(canvas, x, y, width, height, palette, zebra,
@@ -121,7 +122,7 @@ public final class PixelPainter {
         if (!active) return disabledKey(canvas, x, y, width, height, palette);
         if (kind == Kind.PRIMARY) {
             int face = lit ? palette.primaryHover() : palette.primaryFace();
-            key(canvas, x, y, width, height, palette, face, focus ? palette.text() : palette.accentBar(),
+            key(canvas, x, y, width, height, palette, face, lit ? palette.text() : palette.accentBar(),
                     palette.accentBar(), 0, false);
             return label(palette.primaryText(), height);
         }
@@ -140,7 +141,7 @@ public final class PixelPainter {
                                 boolean free, boolean conflict) {
         if (!active) return disabledKey(canvas, x, y, width, height, palette);
         return styledKey(canvas, x, y, width, height, palette, conflict, free && !conflict,
-                hover || focused, selected, focused);
+                hover, selected, false);
     }
 
     /** Width of the painted key: small square buttons are one pixel narrower so odd icons sit centered. */
@@ -151,8 +152,7 @@ public final class PixelPainter {
     private static Label styledKey(Canvas canvas, int x, int y, int width, int height, AppearancePalette palette,
                                    boolean conflict, boolean unlit, boolean lit, boolean pressed, boolean focus) {
         var colors = palette.keyColors(false, conflict, unlit);
-        int edge = focus || pressed ? palette.text()
-                : lit ? mix(colors.edge(), palette.text(), .45) : colors.edge();
+        int edge = lit ? palette.text() : colors.edge();
         int strip = pressed ? palette.accentStrip(colors.face()) : conflict ? colors.edge() : 0;
         key(canvas, x, y, width, height, palette, colors.face(), edge, strip,
                 conflict ? colors.edge() : 0, pressed);

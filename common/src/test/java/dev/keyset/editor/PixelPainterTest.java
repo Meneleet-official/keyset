@@ -59,7 +59,7 @@ class PixelPainterTest {
 
     @Test
     void everyIconLoadsAtItsDrawnSizeAndPaintsItsPixelsOneToOne() {
-        Set<Icon> large = Set.of(Icon.PENCIL, Icon.TRASH, Icon.UNDO, Icon.GLOBE, Icon.EXPORT);
+        Set<Icon> large = Set.of(Icon.PENCIL, Icon.TRASH, Icon.UNDO, Icon.GLOBE, Icon.EXPORT, Icon.SETTINGS);
         for (Icon icon : Icon.values()) {
             int size = large.contains(icon) ? 9 : PixelPainter.ICON_SIZE;
             assertEquals(size, icon.width(), icon.name());
@@ -108,7 +108,14 @@ class PixelPainterTest {
         var tab = new Pixels(40, 20);
         PixelPainter.button(tab, 0, 0, 40, 20, palette, Kind.TAB, false, true, true, false);
         assertEquals(palette.accentBar(), tab.at(20, 17));
-        assertEquals(palette.text(), tab.at(0, 0));
+        // The white edge appears only under the pointer, selected or not.
+        assertNotEquals(palette.text(), tab.at(0, 0));
+        var hovered = new Pixels(40, 20);
+        PixelPainter.button(hovered, 0, 0, 40, 20, palette, Kind.TAB, true, true, true, false);
+        assertEquals(palette.text(), hovered.at(0, 0));
+        var focusedOnly = new Pixels(40, 20);
+        PixelPainter.button(focusedOnly, 0, 0, 40, 20, palette, Kind.TAB, false, true, true, true);
+        assertNotEquals(palette.text(), focusedOnly.at(0, 0));
 
         var idle = new Pixels(40, 20);
         var label = PixelPainter.button(idle, 0, 0, 40, 20, palette, Kind.TAB, false, false, true, false);

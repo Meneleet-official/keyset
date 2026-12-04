@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "packId": "example-pack",
+  "presetVersion": 1,
+  "priority": true,
+  "profile": {
+    "name": "Example Pack",
+    "bindings": {
+      "key.jump": {
+        "key": "key.keyboard.space"
+      },
+      "key.sprint": {
+        "key": "key.keyboard.r",
+        "ctrl": true
+      },
+      "key.inventory": {
+        "key": "key.keyboard.tab"
+      }
+    }
+  }
+}
