@@ -553,20 +553,20 @@ public final class KeysetScreen extends ScaledScreen {
             int keyboardWidth = Math.max(1, tabsWidth * 52 / 100);
             int mouseWidth = Math.max(1, tabsWidth - keyboardWidth);
             keyboardTabButton = styled(addButton(Component.translatable("keyset.input_keyboard"),
-                sidebarX + 12, 76 - leftScroll, keyboardWidth, 24, button -> setMouseMode(false)), ButtonStyle.TAB, true);
+                sidebarX + 12, 58 - leftScroll, keyboardWidth, 24, button -> setMouseMode(false)), ButtonStyle.TAB, true);
             mouseTabButton = styled(addButton(Component.translatable("keyset.input_mouse"),
-                sidebarX + 12 + keyboardWidth + tabGap, 76 - leftScroll, mouseWidth, 24, button -> setMouseMode(true)),
+                sidebarX + 12 + keyboardWidth + tabGap, 58 - leftScroll, mouseWidth, 24, button -> setMouseMode(true)),
                 ButtonStyle.TAB, true);
             layoutButton = styled(addButton(Component.empty(), sidebarX + sidebarWidth - 12 - layoutWidth,
-                76 - leftScroll, layoutWidth, 24, button -> cycleLayout()), ButtonStyle.QUIET, true);
+                58 - leftScroll, layoutWidth, 24, button -> cycleLayout()), ButtonStyle.QUIET, true);
             keyboardTabButton.setTooltip(Tooltip.create(Component.translatable("keyset.input_keyboard")));
             mouseTabButton.setTooltip(Tooltip.create(Component.translatable("keyset.input_mouse")));
         } else {
-            keyboardTabButton = styled(addButton(Component.translatable("keyset.input_keyboard"), sidebarX + 12, 76 - leftScroll, 104, 24,
+            keyboardTabButton = styled(addButton(Component.translatable("keyset.input_keyboard"), sidebarX + 12, 58 - leftScroll, 104, 24,
                 button -> setMouseMode(false)), ButtonStyle.TAB, true);
-            mouseTabButton = styled(addButton(Component.translatable("keyset.input_mouse"), sidebarX + 122, 76 - leftScroll, 78, 24,
+            mouseTabButton = styled(addButton(Component.translatable("keyset.input_mouse"), sidebarX + 122, 58 - leftScroll, 78, 24,
                 button -> setMouseMode(true)), ButtonStyle.TAB, true);
-            layoutButton = styled(addButton(Component.empty(), sidebarX + sidebarWidth - 100, 76 - leftScroll, 88, 24,
+            layoutButton = styled(addButton(Component.empty(), sidebarX + sidebarWidth - 100, 58 - leftScroll, 88, 24,
                 button -> cycleLayout()), ButtonStyle.QUIET, true);
         }
     }
