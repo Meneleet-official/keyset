@@ -59,7 +59,7 @@ class PixelPainterTest {
 
     @Test
     void everyIconLoadsAtItsDrawnSizeAndPaintsItsPixelsOneToOne() {
-        Set<Icon> large = Set.of(Icon.PENCIL, Icon.TRASH, Icon.UNDO, Icon.GLOBE);
+        Set<Icon> large = Set.of(Icon.PENCIL, Icon.TRASH, Icon.UNDO, Icon.GLOBE, Icon.EXPORT);
         for (Icon icon : Icon.values()) {
             int size = large.contains(icon) ? 9 : PixelPainter.ICON_SIZE;
             assertEquals(size, icon.width(), icon.name());

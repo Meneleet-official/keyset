@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/AppearancePreviewRenderer.java
 +++ b/dev/keyset/client/AppearancePreviewRenderer.java
-@@ -17,7 +17,7 @@
+@@ -18,7 +18,7 @@
  import java.util.Random;
  import net.minecraft.client.KeyMapping;
  import net.minecraft.client.gui.Font;
@@ -9,7 +9,7 @@
  import net.minecraft.network.chat.Component;
  
  /** A read-only miniature of the current inputs, using the same geometry and colors as the editor. */
-@@ -70,7 +70,7 @@
+@@ -71,7 +71,7 @@
          return 22 + SCHEMATIC_HEIGHT + 6 + 12 + keyboardHeight(width) + 12 + 12 + MOUSE_HEIGHT + 8;
      }
  
@@ -18,7 +18,7 @@
                       UiAppearance appearance, KeyboardLayouts.Layout language, Focus focus, int scroll) {
          AppearancePalette palette = palette(appearance);
          visibleArea = new int[] {x, y, x + width, y + height};
-@@ -114,13 +114,13 @@
+@@ -117,13 +117,13 @@
      }
  
      /** Just the element a color changes, for the color editor's before and after views. */
@@ -34,7 +34,7 @@
                                 UiAppearance appearance, Focus focus, AppearancePalette palette,
                                 MouseTextureCache artwork) {
          if (width < 8 || height < 8) return;
-@@ -138,7 +138,7 @@
+@@ -141,7 +141,7 @@
      }
  
      /** The two editor panels over a checkered backdrop, so color and opacity both read clearly. */
@@ -43,7 +43,7 @@
                             AppearancePalette palette) {
          for (int cy = 0; cy < height; cy += 8) {
              for (int cx = 0; cx < width; cx += 8) {
-@@ -175,7 +175,7 @@
+@@ -178,7 +178,7 @@
      }
  
      /** The places the accent color shows up: selected tab, primary button, search field, badge, scroll thumb. */
@@ -52,7 +52,7 @@
                              AppearancePalette palette) {
          graphics.fill(x, y, x + width, y + height, palette.panel());
          int pad = 8, innerWidth = width - 2 * pad, tabWidth = Math.max(10, (innerWidth - 4) / 2);
-@@ -202,7 +202,7 @@
+@@ -205,7 +205,7 @@
              innerWidth - 8, palette.muted());
          int badgeY = searchY + 26;
          String badge = Component.translatable("keyset.profile_active_badge").getString();
@@ -61,7 +61,7 @@
          PixelPainter.scrollbar(graphics::fill, x + width - pad - 3, badgeY, 3, 24, badgeY + 4, 12, palette, true);
          if (!tall) return;
          int listY = badgeY + 32;
-@@ -220,7 +220,7 @@
+@@ -223,7 +223,7 @@
          }
      }
  
@@ -70,7 +70,7 @@
                                   int x, int y, int width, int color) {
          int textWidth = Math.min(font.width(text), Math.max(1, width - 4));
          KeysetWidgets.drawText(graphics, font, text, x + (width - textWidth) / 2, y, textWidth, color);
-@@ -230,7 +230,7 @@
+@@ -233,7 +233,7 @@
       * Twelve keys scattered in a fixed order across all three states, so the color being edited can be judged
       * against the others: four keys in its own state, four in each of the other two.
       */
@@ -79,7 +79,7 @@
                            UiAppearance appearance, Focus focus, AppearancePalette palette) {
          graphics.fill(x, y, x + width, y + height, palette.panel());
          String[] letters = {"W", "A", "S", "D", "Q", "E", "R", "F", "Z", "X", "C", "V"};
-@@ -259,7 +259,7 @@
+@@ -262,7 +262,7 @@
          }
      }
  
@@ -88,7 +88,7 @@
                               UiAppearance appearance, KeyboardLayouts.Layout language, AppearancePalette palette, Focus focus) {
          Component heading = switch (focus) {
              case LAYOUT -> Component.translatable("keyset.appearance_input_label");
-@@ -299,7 +299,7 @@
+@@ -302,7 +302,7 @@
      }
  
      /** Action rows at their real height, so the chosen row height can be judged as it will look. */
@@ -97,7 +97,7 @@
                            UiAppearance appearance, AppearancePalette palette) {
          String[] names = {"key.jump", "key.sneak", "key.sprint", "key.inventory", "key.attack", "key.use", "key.drop", "key.chat"};
          String[] keys = {"SPACE", "SHIFT", "CTRL", "E", "LMB", "RMB", "Q", "T"};
-@@ -315,14 +315,14 @@
+@@ -318,14 +318,14 @@
              int chipHeight = Math.max(1, Math.min(19, rowPx - 4));
              PixelPainter.binding(graphics::fill, x + width - chipWidth - 6, rowY + (rowPx - 2 - chipHeight) / 2,
                  chipWidth, chipHeight, palette, false, false, true, false, false, false);
@@ -114,7 +114,7 @@
                                   UiAppearance appearance, AppearancePalette palette) {
          int gap = 4;
          int inputWidth = Math.max(8, (width - gap) * 2 / 5);
-@@ -392,7 +392,7 @@
+@@ -395,7 +395,7 @@
                  visibleInputs.keyConflicts(input), false, allInputs.forInput(input).isEmpty());
      }
  
@@ -123,7 +123,7 @@
                            UiAppearance appearance, KeyboardLayouts.Layout language, AppearancePalette palette) {
          var layout = KeyboardDiagramLayout.forArea(x, y, Math.max(1, width), Math.max(1, height),
                  appearance.keyboardScale(), appearance.keyboardFormFactor(), language, appearance.keyboardPresentation());
-@@ -408,12 +408,12 @@
+@@ -411,12 +411,12 @@
          }
      }
  

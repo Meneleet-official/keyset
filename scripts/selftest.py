@@ -1,6 +1,6 @@
 """Launch a development client with the Keyset self-test and report whether every screen rendered.
 
-usage: python scripts/selftest.py <minecraft-version> <fabric|neoforge> [--offline] [--shots] [--gallery]
+usage: python scripts/selftest.py <minecraft-version> <fabric|neoforge> [--offline] [--shots] [--gallery] [--lang=en_us]
 
 With --shots the game also saves a screenshot of each screen in the two sizes of its real window to
 build/selftest-shots/<version>-<loader>/, so the result can be looked at. --gallery does the same but shows the
@@ -45,10 +45,22 @@ def main():
         if gallery:
             options += ' -Dkeyset.selftest.gallery=true'
         shutil.rmtree(run_dir / 'screenshots', ignore_errors=True)
+    lang = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--lang=')), None)
+    options_file = run_dir / 'options.txt'
+    saved_options = options_file.read_text(encoding='utf-8') if options_file.exists() else None
+    if lang:
+        lines = [l for l in (saved_options or '').splitlines() if not l.startswith('lang:')]
+        options_file.parent.mkdir(parents=True, exist_ok=True)
+        options_file.write_text(os.linesep.join(lines + [f'lang:{lang}']) + os.linesep, encoding='utf-8')
     env = dict(os.environ, JAVA_TOOL_OPTIONS=options)
     started = time.time()
     result = subprocess.run(command, cwd=repository, env=env, capture_output=True, text=True, timeout=900)
     elapsed = time.time() - started
+    if lang:
+        if saved_options is None:
+            options_file.unlink(missing_ok=True)
+        else:
+            options_file.write_text(saved_options, encoding='utf-8')
     text = log.read_text(encoding='utf-8', errors='replace') if log.exists() else ''
     opened = len(re.findall(r'KEYSET-SELFTEST open', text))
     done = re.search(r'KEYSET-SELFTEST DONE failures=(\d+)', text)

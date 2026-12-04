@@ -181,6 +181,36 @@ public final class ProfileStore {
         return created;
     }
 
+    /**
+     * Adds a profile shipped by a modpack, or replaces the one with the same id, and makes it active.
+     * Other profiles are left as they are; a name taken by another profile gets a numbered suffix.
+     */
+    public Profile installPackProfile(String id, String name, Map<String, Binding> bindings) {
+        return installPackProfile(id, name, bindings, true);
+    }
+
+    /** Like {@link #installPackProfile(String, String, Map)}; {@code activate == false} leaves the active profile alone. */
+    public Profile installPackProfile(String id, String name, Map<String, Binding> bindings, boolean activate) {
+        requireLoaded();
+        requireUuid(id, "pack profile id");
+        String normalizedName = normalizeName(name);
+        int position = -1;
+        for (int index = 0; index < profiles.size(); index++) {
+            if (profiles.get(index).id().equals(id)) position = index;
+        }
+        if (position >= 0) profiles.remove(position);
+        Profile installed = new Profile(id, uniqueImportedName(normalizedName), copyBindings(bindings));
+        profiles.add(position >= 0 ? position : profiles.size(), installed);
+        if (activate) activeProfileId = installed.id();
+        return installed;
+    }
+
+    /** Adds a profile unless an identical one is already present. Returns whether it was added. */
+    public boolean addImported(String name, Map<String, Binding> bindings) {
+        requireLoaded();
+        return mergeImported(List.of(new Profile(UUID.randomUUID().toString(), normalizeName(name), copyBindings(bindings)))) > 0;
+    }
+
     /** Replaces known bindings from the live configuration while retaining missing entries. */
     public void updateActive(Map<String, Binding> current) {
         requireLoaded();
@@ -269,6 +299,25 @@ public final class ProfileStore {
         requireLoaded();
         Profile profile = findProfile(Objects.requireNonNull(id, "id"));
         writeJson(destination, toJson(List.of(profile), profile.id()));
+    }
+
+    /**
+     * Imports profile exports (JSON) and Minecraft options files (converted to one profile each, named
+     * {@code optionsName}) in one step. Every file is read before the store changes, so a bad file imports nothing.
+     * Returns how many profiles were added; profiles already present are skipped.
+     */
+    public int importFiles(List<Path> files, java.util.function.Function<Path, String> optionsName) throws IOException {
+        requireLoaded();
+        List<Profile> incoming = new ArrayList<>();
+        for (Path path : files) {
+            if (OptionsFile.isOptionsFile(path)) {
+                incoming.add(new Profile(UUID.randomUUID().toString(), normalizeName(optionsName.apply(path)),
+                        OptionsFile.read(path)));
+            } else {
+                incoming.addAll(readFile(path).profiles());
+            }
+        }
+        return mergeImported(incoming);
     }
 
     /** Imports all JSON profile files in a portable exchange directory. Existing bindings are retained. */

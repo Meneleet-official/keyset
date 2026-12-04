@@ -21,6 +21,7 @@ import dev.keyset.profile.AppearancePalette;
 import dev.keyset.editor.KeycapPainter;
 import dev.keyset.profile.Binding;
 import dev.keyset.profile.Profile;
+import dev.keyset.profile.ProfileTransfer;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -41,7 +42,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -132,6 +132,14 @@ public final class KeysetScreen extends ScaledScreen {
     private final ChordCapture nativeCapture = new ChordCapture();
     private Component statusMessage;
     private boolean statusIsError;
+    private Component toastShown;
+
+    /** Shows a toast in the editor (used by the self-test; the screen itself sets its status the same way). */
+    void notice(Component message, boolean error) {
+        statusMessage = message;
+        statusIsError = error;
+    }
+    private long toastAt;
     private int sidebarX, sidebarWidth, mainX, mainWidth;
     private int searchY, listTitleY, listTop, listBottom;
     /** The painted search field; it shares its top and height with the two filter chips beside it. */
@@ -142,6 +150,9 @@ public final class KeysetScreen extends ScaledScreen {
     private int keyboardPanelY, inputCardBottom, categoryCardY, summaryY;
     private int categoryListTop, categoryListBottom;
     private int leftScroll, maxLeftScroll, sidebarShown, inputCardBase;
+    /** The editor drops the empty selection strip while no action is selected; this is what the last layout assumed. */
+    private boolean layoutIdle = true;
+    private static final int IDLE_TRIM = 56;
     private boolean reuseModel;
     private EditorViewport viewport;
     private EditorPanelLayout panels;
@@ -207,7 +218,10 @@ public final class KeysetScreen extends ScaledScreen {
         int listRows = Math.max(6, Math.max(categories.size(), mods.size()));
         var form = appearance.keyboardFormFactor().resolve(Math.max(1, sidebarWidth - 24), height);
         int keyPitch = Math.min(30, Math.max(1, sidebarWidth - 24) / KeyboardDiagramLayout.columns(form));
-        inputCardBase = Math.max(312, 174 + KeyboardDiagramLayout.rows(form) * keyPitch);
+        layoutIdle = selectedMapping == null;
+        inputCardBase = Math.max(294, 156 + KeyboardDiagramLayout.rows(form) * keyPitch);
+        int summaryBottom = inputCardBase;
+        if (layoutIdle) inputCardBase -= IDLE_TRIM;
         int categoryListBottomBase = singlePane ? viewport.categoryListBottom()
             : categoryListBase() + listRows * 20 - 2;
         sidebarShown = shownSidebarItems();
@@ -217,12 +231,12 @@ public final class KeysetScreen extends ScaledScreen {
         keyboardDiagram = null;
         mouseDiagram = null;
         inputCardBottom = singlePane ? viewport.rowsBottom() : inputCardBase - leftScroll;
-        summaryY = singlePane ? viewport.inputControlsY() - 16 : inputCardBottom - 44;
+        summaryY = singlePane ? viewport.inputControlsY() - 16 : summaryBottom - leftScroll - 44;
         categoryCardY = singlePane ? viewport.contentTop() : inputCardBottom + 12;
         categoryListTop = viewport.categoryListTop();
         categoryListBottom = categoryListBottomBase - (singlePane ? 0 : leftScroll);
         searchY = viewport.searchY();
-        listTitleY = 78;
+        listTitleY = 60;
         listTop = viewport.rowsTop() - (singlePane || hasActiveFilterChips() ? 0 : 24);
         listBottom = viewport.rowsBottom();
         if (singlePane) {
@@ -293,7 +307,7 @@ public final class KeysetScreen extends ScaledScreen {
     /** Widgets of the scrolled input column that fall outside its viewport are hidden, never half-drawn. */
     private void clipLeftColumn() {
         if (singlePane) return;
-        int top = 64, bottom = height - 52;
+        int top = 46, bottom = height - 52;
         List<Button> column = new ArrayList<>(keyboardButtonKeys.keySet());
         column.addAll(decorativeInputButtons);
         column.addAll(categoryButtons);
@@ -378,7 +392,7 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private boolean leftBarHit(double x, double y) {
-        return !singlePane && maxLeftScroll > 0 && x >= leftBarX() - 4 && x < leftBarX() + 7 && y >= 64 && y < height - 52;
+        return !singlePane && maxLeftScroll > 0 && x >= leftBarX() - 4 && x < leftBarX() + 7 && y >= 46 && y < height - 52;
     }
 
     private void dragLeftBarTo(double y) {
@@ -466,26 +480,26 @@ public final class KeysetScreen extends ScaledScreen {
         int deleteWidth = narrow ? 28 : 24, renameWidth = narrow ? 32 : 24, newWidth = narrow ? 36 : 80;
         int actionGap = narrow ? 4 : 6;
         int groupWidth = newWidth + renameWidth + deleteWidth + 2 * actionGap;
-        appearanceButton = styled(addButton(Component.translatable("keyset.appearance_short"), width - 76, 26,
+        appearanceButton = styled(addButton(Component.translatable("keyset.appearance_short"), width - 76, 8,
             60, 24, button -> openPersonalization()), ButtonStyle.QUIET, true);
         appearanceButton.setTooltip(Tooltip.create(Component.translatable("keyset.appearance_title")));
         // The profile actions sit right next to the picker they act on, not at the far edge of the window.
         int available = width - 82 - x;
         int pickerWidth = Math.max(48, Math.min(240, available - groupWidth - 8));
         int newX = x + pickerWidth + 6;
-        profileCycleButton = addButton(Component.empty(), x, 26, pickerWidth, 24, button -> openProfilePicker());
+        profileCycleButton = addButton(Component.empty(), x, 8, pickerWidth, 24, button -> openProfilePicker());
         newProfileButton = addButton(narrow ? Component.literal("+") : Component.translatable("keyset.profile_new_short"),
-            newX, 26, newWidth, 24, button -> openCreateDialog());
+            newX, 8, newWidth, 24, button -> openCreateDialog());
         renameProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_rename_short"),
-            newX + newWidth + actionGap, 26, renameWidth, 24, button -> openRenameDialog()),
+            newX + newWidth + actionGap, 8, renameWidth, 24, button -> openRenameDialog()),
             ButtonStyle.QUIET, true), PixelPainter.Icon.PENCIL);
         deleteProfileButton = icon(styled(addButton(Component.translatable("keyset.profile_delete_short"),
-            newX + newWidth + renameWidth + 2 * actionGap, 26, deleteWidth, 24,
+            newX + newWidth + renameWidth + 2 * actionGap, 8, deleteWidth, 24,
             button -> confirmDeleteProfile()), ButtonStyle.DANGER, true), PixelPainter.Icon.TRASH);
         deleteProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_delete_short")));
         renameProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_rename_short")));
         if (narrow) newProfileButton.setTooltip(Tooltip.create(Component.translatable("keyset.profile_new_short")));
-        compactStatusButton = styled(addButton(Component.literal("!"), 100, 26, 16, 22,
+        compactStatusButton = styled(addButton(Component.literal("!"), 100, 8, 16, 22,
             ignored -> {}), ButtonStyle.QUIET, true);
         updateCompactStatus();
     }
@@ -684,6 +698,10 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private void refreshSelection() {
+        if (!singlePane && layoutIdle != (selectedMapping == null)) {
+            relayoutForScroll();
+            return;
+        }
         boolean selected = selectedMapping != null && showInput();
         if (ctrlButton != null) {
             ctrlButton.visible = shiftButton.visible = altButton.visible = deselectButton.visible = selected;
@@ -1440,6 +1458,7 @@ public final class KeysetScreen extends ScaledScreen {
         private final List<Button> rows = new ArrayList<>();
         private final List<Button> compareButtons = new ArrayList<>();
         private final List<Button> autoButtons = new ArrayList<>();
+        private final List<Button> exportButtons = new ArrayList<>();
         private final List<Button> renameButtons = new ArrayList<>();
         private final List<Button> deleteButtons = new ArrayList<>();
         private int scroll, listTop, listBottom;
@@ -1458,6 +1477,7 @@ public final class KeysetScreen extends ScaledScreen {
             rows.clear();
             compareButtons.clear();
             autoButtons.clear();
+            exportButtons.clear();
             renameButtons.clear();
             deleteButtons.clear();
             panelWidth = Math.max(1, Math.min(460, width - 24));
@@ -1480,7 +1500,7 @@ public final class KeysetScreen extends ScaledScreen {
 
             int iconWidth = 24, gap = 4;
             int compareWidth = Math.min(78, Math.max(60, inner / 6));
-            int rowWidth = inner - compareWidth - 3 * iconWidth - 4 * gap - 6;
+            int rowWidth = inner - compareWidth - 4 * iconWidth - 5 * gap - 6;
             for (int i = 0; i < count; i++) {
                 final int slot = i;
                 int y = listTop + i * ROW_STEP;
@@ -1495,6 +1515,10 @@ public final class KeysetScreen extends ScaledScreen {
                     Component.translatable("keyset.auto_profile"), ignored -> toggleAuto(slot)),
                     PixelPainter.Icon.GLOBE), ButtonStyle.ICON, null));
                 x += iconWidth + gap;
+                exportButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
+                    Component.translatable("keyset.profile_export"), ignored -> export(slot)),
+                    PixelPainter.Icon.EXPORT), ButtonStyle.ICON, "keyset.profile_export_tip"));
+                x += iconWidth + gap;
                 renameButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
                     Component.translatable("keyset.profile_rename_full"), ignored -> rename(slot)),
                     PixelPainter.Icon.PENCIL), ButtonStyle.ICON, "keyset.profile_rename_full"));
@@ -1505,14 +1529,13 @@ public final class KeysetScreen extends ScaledScreen {
             }
 
             int buttonGap = 4;
-            int buttonWidth = Math.max(1, (inner - 2 * buttonGap) / 3);
+            int buttonWidth = Math.max(1, (inner - buttonGap) / 2);
             int buttonY = panelY + panelHeight - 29;
             addRenderableWidget(styled(new FlatButton(left, buttonY, buttonWidth, 20,
-                Component.translatable("keyset.profile_new_short"), ignored -> createNew()), ButtonStyle.PRIMARY, true));
-            addRenderableWidget(new FlatButton(left + buttonWidth + buttonGap, buttonY, buttonWidth, 20,
-                Component.translatable("keyset.transfer_button"), ignored -> minecraft.setScreenAndShow(new TransferScreen())));
-            addRenderableWidget(new FlatButton(left + 2 * (buttonWidth + buttonGap), buttonY,
-                inner - 2 * (buttonWidth + buttonGap), 20, Component.translatable("keyset.done"), ignored -> close()));
+                Component.translatable("keyset.profile_new_short"), ignored -> createNew()), ButtonStyle.ACTION, true));
+            addRenderableWidget(styled(new FlatButton(left + buttonWidth + buttonGap, buttonY,
+                inner - buttonWidth - buttonGap, 20, Component.translatable("keyset.done"), ignored -> close()),
+                ButtonStyle.PRIMARY, true));
             refresh();
         }
 
@@ -1545,12 +1568,23 @@ public final class KeysetScreen extends ScaledScreen {
                 row.visible = visible;
                 compareButtons.get(i).visible = autoButtons.get(i).visible = visible;
                 renameButtons.get(i).visible = deleteButtons.get(i).visible = visible;
+                exportButtons.get(i).visible = visible;
                 if (!visible) continue;
                 boolean active = Objects.equals(activeId, profile.id());
                 int nameWidth = Math.max(1, row.getWidth() - 12);
                 String name = profile.name();
                 if (font.width(name) > nameWidth) {
                     name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
+                }
+                boolean fromModpack = profile.id().equals(KeysetClient.modpackProfileId());
+                if (fromModpack) {
+                    String tag = " [" + Component.translatable("keyset.profile_modpack_tag").getString() + "]";
+                    int room = Math.max(1, nameWidth - font.width(tag));
+                    if (font.width(name) > room) name = font.plainSubstrByWidth(name, Math.max(1, room - font.width("…"))) + "…";
+                    name += tag;
+                    row.setTooltip(Tooltip.create(Component.translatable("keyset.profile_modpack_tip")));
+                } else {
+                    row.setTooltip(null);
                 }
                 row.setMessage(Component.literal(name));
                 setButtonState(row, active ? VisualState.SELECTED : VisualState.NORMAL);
@@ -1583,8 +1617,34 @@ public final class KeysetScreen extends ScaledScreen {
             Profile profile = profileAt(slot);
             if (profile == null) return;
             String id = profile.id();
-            runAction(() -> KeysetClient.switchProfile(id));
+            // Choosing the modpack's profile while it is already active puts the modpack's layout back.
+            boolean resetModpack = id.equals(KeysetClient.modpackProfileId()) && id.equals(activeId());
+            runAction(resetModpack ? KeysetClient::resetToModpackProfile : () -> KeysetClient.switchProfile(id));
             close();
+        }
+
+        private void export(int slot) {
+            Profile profile = profileAt(slot);
+            if (profile == null) return;
+            String id = profile.id();
+            try {
+                Path file = KeysetClient.exportProfile(id);
+                openFolder(file.getParent());
+                report(Component.translatable("keyset.profile_exported", file.toString()), false);
+            } catch (IOException | RuntimeException failure) {
+                report(localizedError(failure), true);
+            }
+        }
+
+        /** Files dropped on the profile list are imported at once: Keyset files, older exports and options.txt. */
+        @Override
+        public void onFilesDrop(List<Path> paths) {
+            try {
+                report(importResult(importPaths(paths)), false);
+                init();
+            } catch (IOException | IllegalArgumentException exception) {
+                report(localizedError(exception), true);
+            }
         }
 
         private void compare(int slot) {
@@ -1611,7 +1671,7 @@ public final class KeysetScreen extends ScaledScreen {
             Profile profile = profileAt(slot);
             if (profile == null || currentProfiles().size() <= 1) return;
             String id = profile.id();
-            minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+            minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
                 if (confirmed) runAction(() -> KeysetClient.deleteProfile(id));
                 minecraft.setScreenAndShow(new ProfilePicker());
             }, Component.translatable("keyset.profile_delete_title"),
@@ -1679,13 +1739,20 @@ public final class KeysetScreen extends ScaledScreen {
             drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
             graphics.fill(panelX + 12, panelY + 29, panelX + panelWidth - 12, panelY + 30, UiTheme.border());
             graphics.text(font, Component.translatable("keyset.profile_picker_title"), panelX + 14, panelY + 13, UiTheme.text());
+            Component drop = Component.translatable("keyset.profile_drop_hint");
+            int titleWidth = font.width(Component.translatable("keyset.profile_picker_title"));
+            int dropRoom = panelWidth - 28 - titleWidth - 12;
+            int dropWidth = Math.min(font.width(drop), dropRoom);
+            if (dropWidth > 24) drawText(graphics, drop, panelX + panelWidth - 14 - dropWidth, panelY + 13, dropWidth, UiTheme.muted());
             Component status = pickerStatus;
             if (status == null && KeysetClient.currentContext() == null) {
                 status = Component.translatable("keyset.auto_profile_requires_world");
             }
-            if (status != null) {
-                drawText(graphics, status, panelX + 14, panelY + panelHeight - 45, panelWidth - 28,
-                    pickerStatus == null ? UiTheme.muted() : pickerStatusError ? UiTheme.red() : UiTheme.accentText());
+            if (status != null && pickerStatus == null) {
+                drawText(graphics, status, panelX + 14, panelY + panelHeight - 45, panelWidth - 28, UiTheme.muted());
+            } else if (status != null) {
+                KeysetToast.draw(graphics, font, status, pickerStatusError ? KeysetToast.Kind.ERROR : KeysetToast.Kind.OK,
+                    0, 0, panelX + 12, panelY + panelHeight - 50, panelWidth - 24);
             }
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
             String activeId = activeId();
@@ -1708,175 +1775,41 @@ public final class KeysetScreen extends ScaledScreen {
         }
     }
 
-    /** Plain-language export and import: where the files go, what each button does, and a way to open the folder. */
-    private final class TransferScreen extends ScaledScreen {
-        private int panelX, panelY, panelWidth, panelHeight, textTop;
-        private Component transferStatus;
-        private boolean transferStatusError;
-        private Button importButton;
-        private int pendingFiles;
+    /** Adds the profiles in the given files (profile exports or options.txt) and refreshes the editor. */
+    private int importPaths(List<Path> paths) throws IOException {
+        int imported = KeysetClient.importFiles(paths);
+        rebuildModel();
+        refreshRows();
+        refreshProfileButtons();
+        observedRevision = KeysetClient.revision();
+        return imported;
+    }
 
-        private TransferScreen() {
-            super(Component.translatable("keyset.transfer_title"));
+    private Component importResult(int imported) {
+        return imported == 0 ? Component.translatable("keyset.transfer_duplicate")
+            : Component.translatable("keyset.transfer_imported", imported);
+    }
+
+    /** A file dropped on the editor is imported at once; no screen or confirmation is needed. */
+    @Override
+    public void onFilesDrop(List<Path> paths) {
+        try {
+            statusMessage = importResult(importPaths(paths));
+            statusIsError = false;
+        } catch (IOException | IllegalArgumentException exception) {
+            statusMessage = localizedError(exception);
+            statusIsError = true;
         }
+    }
 
-        @Override
-        protected void init() {
-            InterfaceScale.apply(this);
-            clearWidgets();
-            panelWidth = Math.max(1, Math.min(500, width - 24));
-            panelHeight = Math.max(1, Math.min(height - 16, 292));
-            panelX = (width - panelWidth) / 2;
-            panelY = (height - panelHeight) / 2;
-            int inner = panelWidth - 24, left = panelX + 12;
-            textTop = panelY + 38;
-            try {
-                pendingFiles = KeysetClient.transferFileCount();
-            } catch (IOException exception) {
-                pendingFiles = 0;
-            }
-            int y = panelY + panelHeight - 29 - 4 * 24 - 8;
-            addAction(left, y, inner, "keyset.transfer_export_active", ButtonStyle.PRIMARY, this::exportActive);
-            addAction(left, y + 24, inner, "keyset.transfer_export_all", ButtonStyle.ACTION, this::exportAll);
-            addAction(left, y + 48, inner, "keyset.transfer_open_folder", ButtonStyle.ACTION, this::openFolder);
-            importButton = addAction(left, y + 72, inner, "keyset.transfer_import_files", ButtonStyle.ACTION, this::confirmImport);
-            importButton.setMessage(Component.translatable("keyset.transfer_import_files").append(" (" + pendingFiles + ")"));
-            addRenderableWidget(styled(new FlatButton(left, panelY + panelHeight - 29, inner, 20,
-                Component.translatable("keyset.done"), ignored -> back()), ButtonStyle.TAB, true));
-        }
-
-        private Button addAction(int x, int y, int w, String key, ButtonStyle style, Runnable action) {
-            return addRenderableWidget(styled(new FlatButton(x, y, w, 20, Component.translatable(key),
-                ignored -> action.run()), style, true));
-        }
-
-        private void report(Component message, boolean error) {
-            transferStatus = message;
-            transferStatusError = error;
-        }
-
-        private void exportActive() {
-            try {
-                Profile active = KeysetClient.profiles().active();
-                Path file = KeysetClient.exportActiveProfile();
-                report(Component.translatable("keyset.transfer_exported_to", active == null ? "" : active.name(),
-                    file.toString()), false);
-            } catch (IOException | IllegalArgumentException exception) {
-                report(localizedError(exception), true);
-            }
-            init();
-        }
-
-        private void exportAll() {
-            try {
-                int count = KeysetClient.exportAllProfiles();
-                report(Component.translatable("keyset.transfer_exported_all", count,
-                    KeysetClient.transferDirectory().toString()), false);
-            } catch (IOException | IllegalArgumentException exception) {
-                report(localizedError(exception), true);
-            }
-            init();
-        }
-
-        private void openFolder() {
-            try {
-                Path directory = KeysetClient.transferDirectory();
-                java.nio.file.Files.createDirectories(directory);
-                String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-                String command = os.contains("win") ? "explorer" : os.contains("mac") ? "open" : "xdg-open";
-                new ProcessBuilder(command, directory.toAbsolutePath().toString()).start();
-                report(Component.translatable("keyset.transfer_folder_opened", directory.toString()), false);
-            } catch (IOException | RuntimeException exception) {
-                report(localizedError(new IOException(exception)), true);
-            }
-        }
-
-        private void confirmImport() {
-            if (pendingFiles == 0) {
-                report(Component.translatable("keyset.transfer_empty"), true);
-                return;
-            }
-            minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
-                if (confirmed) importNow();
-                minecraft.setScreenAndShow(new TransferScreen());
-            }, Component.translatable("keyset.transfer_import_title"),
-                Component.translatable("keyset.transfer_import_prompt", pendingFiles),
-                Component.translatable("keyset.confirm"), Component.translatable("keyset.cancel")));
-        }
-
-        private void importNow() {
-            try {
-                int imported = KeysetClient.importTransferredProfiles();
-                statusMessage = imported == 0 ? Component.translatable("keyset.transfer_duplicate")
-                    : Component.translatable("keyset.transfer_imported", imported);
-                statusIsError = false;
-            } catch (IOException | IllegalArgumentException exception) {
-                statusMessage = localizedError(exception);
-                statusIsError = true;
-            }
-            rebuildModel();
-            refreshRows();
-            refreshProfileButtons();
-            observedRevision = KeysetClient.revision();
-        }
-
-        private void back() {
-            minecraft.setScreenAndShow(new ProfilePicker());
-        }
-
-        @Override
-        public boolean keyPressed(KeyEvent event) {
-            if (event.key() == InputConstants.KEY_ESCAPE) {
-                back();
-                return true;
-            }
-            return super.keyPressed(event);
-        }
-
-        private List<String> wrap(String text, int maxWidth) {
-            List<String> lines = new ArrayList<>();
-            StringBuilder line = new StringBuilder();
-            for (String word : text.split(" ")) {
-                String next = line.length() == 0 ? word : line + " " + word;
-                if (font.width(next) > maxWidth && line.length() > 0) {
-                    lines.add(line.toString());
-                    line = new StringBuilder(word);
-                } else {
-                    line = new StringBuilder(next);
-                }
-            }
-            if (line.length() > 0) lines.add(line.toString());
-            return lines;
-        }
-
-        @Override
-        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        }
-
-        @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
-            graphics.fill(panelX + 12, panelY + 29, panelX + panelWidth - 12, panelY + 30, UiTheme.border());
-            graphics.text(font, title, panelX + 14, panelY + 13, UiTheme.text());
-            int textWidth = panelWidth - 28;
-            int y = textTop;
-            for (String line : wrap(Component.translatable("keyset.transfer_how").getString(), textWidth)) {
-                graphics.text(font, line, panelX + 14, y, UiTheme.muted(), false);
-                y += 11;
-            }
-            y += 4;
-            drawText(graphics, Component.translatable("keyset.transfer_folder", KeysetClient.transferDirectory().toString()),
-                panelX + 14, y, textWidth, UiTheme.text());
-            if (transferStatus != null) {
-                List<String> lines = wrap(transferStatus.getString(), textWidth);
-                int statusY = panelY + panelHeight - 29 - 4 * 24 - 8 - 4 - Math.min(2, lines.size()) * 11;
-                for (int i = 0; i < Math.min(2, lines.size()); i++) {
-                    graphics.text(font, lines.get(i), panelX + 14, statusY + i * 11,
-                        transferStatusError ? UiTheme.red() : UiTheme.accentText(), false);
-                }
-            }
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    /** Opens the folder in the system file manager; failures are ignored because the path is shown anyway. */
+    static void openFolder(Path directory) {
+        try {
+            java.nio.file.Files.createDirectories(directory);
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            String command = os.contains("win") ? "explorer" : os.contains("mac") ? "open" : "xdg-open";
+            new ProcessBuilder(command, directory.toAbsolutePath().toString()).start();
+        } catch (IOException | RuntimeException ignored) {
         }
     }
 
@@ -2096,7 +2029,7 @@ public final class KeysetScreen extends ScaledScreen {
         if (entry == null || !entry.isSection()) return;
         long revision = KeysetClient.revision();
         int count = (int) allMappings.stream().filter(mapping -> mapping.getCategory().equals(entry.category())).count();
-        minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+        minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
             if (confirmed) runAction(() -> KeysetClient.unbindCategory(entry.category().id().toString(), revision));
             minecraft.setScreenAndShow(this);
         }, Component.translatable("keyset.section_unbind_title"), Component.translatable("keyset.section_unbind_prompt",
@@ -2151,7 +2084,7 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private void confirmResetAll() {
-        minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+        minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
             if (confirmed) runAction(KeysetClient::resetAll);
             minecraft.setScreenAndShow(this);
         }, Component.translatable("keyset.reset_all_title"), Component.translatable("keyset.reset_all_prompt"),
@@ -2161,7 +2094,7 @@ public final class KeysetScreen extends ScaledScreen {
     private void confirmDeleteProfile() {
         Profile active = KeysetClient.profiles().active();
         if (active == null || currentProfiles().size() <= 1) return;
-        minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+        minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
             if (confirmed) runAction(() -> KeysetClient.deleteProfile(active.id()));
             minecraft.setScreenAndShow(this);
         }, Component.translatable("keyset.profile_delete_title"),
@@ -2256,7 +2189,7 @@ public final class KeysetScreen extends ScaledScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         AppearancePalette palette = UiTheme.currentPalette();
         // Header and footer bands: nothing is drawn straight on the world.
-        graphics.fill(0, 0, width, singlePane ? viewport.contentTop() - 2 : 57, palette.panel());
+        graphics.fill(0, 0, width, singlePane ? viewport.contentTop() - 2 : 39, palette.panel());
         graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 47, width, height, palette.panel());
         if (singlePane) {
             KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
@@ -2265,15 +2198,15 @@ public final class KeysetScreen extends ScaledScreen {
             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 4, doneButton.getY() + 4,
                 doneButton.getHeight() - 8, palette);
         } else {
-            KeysetBranding.drawLogo(graphics, 12, 21, 34, 34);
-            graphics.text(font, "KEYSET", 52, 28, palette.text(), false);
-            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 39, palette.muted(), false);
+            KeysetBranding.drawLogo(graphics, 12, 3, 34, 34);
+            graphics.text(font, "KEYSET", 52, 10, palette.text(), false);
+            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 21, palette.muted(), false);
             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
         }
 
-        if (!singlePane) graphics.enableScissor(sidebarX, 64, sidebarX + sidebarWidth, height - 52);
+        if (!singlePane) graphics.enableScissor(sidebarX, 46, sidebarX + sidebarWidth, height - 52);
         if (showInput()) {
-            int cardTop = singlePane ? viewport.contentTop() : 64 - leftScroll;
+            int cardTop = singlePane ? viewport.contentTop() : 46 - leftScroll;
             drawCard(graphics, sidebarX, cardTop, sidebarWidth,
                 (singlePane ? inputCardBottom : categoryCardY) - cardTop);
             if (mouseMode) {
@@ -2300,13 +2233,13 @@ public final class KeysetScreen extends ScaledScreen {
                 sidebarSearchBox.getWidth() + 8, 18, palette, sidebarSearchBox.isFocused());
         }
         if (!singlePane) graphics.disableScissor();
-        if (showActions()) drawCard(graphics, mainX, singlePane ? viewport.contentTop() : 64, mainWidth,
-            singlePane ? listBottom - viewport.contentTop() : height - 54 - 64);
+        if (showActions()) drawCard(graphics, mainX, singlePane ? viewport.contentTop() : 46, mainWidth,
+            singlePane ? listBottom - viewport.contentTop() : height - 54 - 46);
         if (!singlePane) {
         int dividerX = dividerDragging ? draggedDividerX : panels.dividerX();
         boolean dividerHover = mouseX >= dividerX - 5 && mouseX <= dividerX + 5
-            && mouseY >= 64 && mouseY <= height - 52;
-        graphics.fill(dividerX - 1, 64, dividerX + 1, height - 52,
+            && mouseY >= 46 && mouseY <= height - 52;
+        graphics.fill(dividerX - 1, 46, dividerX + 1, height - 52,
             dividerDragging || dividerHover ? palette.accentBar() : UiTheme.border());
         graphics.fill(dividerX - 3, height / 2 - 14, dividerX + 3, height / 2 + 14,
             dividerDragging || dividerHover ? palette.accentBar() : UiTheme.keyEdge());
@@ -2373,25 +2306,35 @@ public final class KeysetScreen extends ScaledScreen {
             refreshKeyHighlights();
         }
 
-        if (!singlePane) graphics.enableScissor(sidebarX, 64, sidebarX + sidebarWidth, height - 52);
+        if (!singlePane) graphics.enableScissor(sidebarX, 46, sidebarX + sidebarWidth, height - 52);
         if (mouseMode && showInput() && mouseDiagram != null) {
             MouseDiagramRenderer.shell(graphics, mouseDiagram, mouseArtwork);
         }
         if (!compact && showInput()) {
             int legendY = summaryY - 16;
-            graphics.fill(sidebarX + 16, legendY + 2, sidebarX + 20, legendY + 6,
-                UiTheme.keyColors(true, false, false).edge());
-            graphics.text(font, Component.translatable("keyset.legend_assigned"), sidebarX + 26, legendY, UiTheme.muted(), false);
-            graphics.fill(sidebarX + 140, legendY + 2, sidebarX + 144, legendY + 6,
-                UiTheme.keyColors(false, true, false).edge());
-            graphics.text(font, Component.translatable("keyset.legend_conflict"), sidebarX + 150, legendY, UiTheme.muted(), false);
+            // Every key shade the keyboard uses is explained: assigned, conflicting and free (nothing bound).
+            int legendX = sidebarX + 16;
+            Component[] names = { Component.translatable("keyset.legend_assigned"),
+                Component.translatable("keyset.legend_conflict"), Component.translatable("keyset.legend_free") };
+            var swatches = List.of(UiTheme.keyColors(true, false, false), UiTheme.keyColors(false, true, false),
+                UiTheme.keyColors(false, false, true));
+            for (int i = 0; i < names.length; i++) {
+                // A small key: its edge as the outline and its face inside, so a dark free key is still visible.
+                graphics.fill(legendX, legendY, legendX + 8, legendY + 8, swatches.get(i).edge());
+                graphics.fill(legendX + 1, legendY + 1, legendX + 7, legendY + 7, swatches.get(i).face());
+                graphics.text(font, names[i], legendX + 12, legendY, UiTheme.muted(), false);
+                legendX += 12 + font.width(names[i]) + 16;
+            }
         }
         if (!singlePane) {
-        graphics.fill(sidebarX + 12, summaryY - 4, maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12,
-            summaryY - 3, UiTheme.border());
+        if (selectedMapping != null) {
+            graphics.fill(sidebarX + 12, summaryY - 4, maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12,
+                summaryY - 3, UiTheme.border());
+        }
         if (selectedMapping == null) {
-            drawText(graphics, Component.translatable("keyset.selection_empty"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.text());
-            drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 24, sidebarWidth - 28, UiTheme.muted());
+            if (KeysetClient.hintsShown()) {
+                drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.muted());
+            }
         } else {
             graphics.text(font, Component.translatable(capturing ? "keyset.listening" : "keyset.selected_action"),
                 sidebarX + 14, summaryY + 6, UiTheme.text(), false);
@@ -2419,9 +2362,21 @@ public final class KeysetScreen extends ScaledScreen {
                     leftBarDragging || leftBarHit(mouseX, mouseY));
             }
         }
-        Component footer = statusMessage != null ? statusMessage : Component.translatable("keyset.footer_hint");
-        if (!singlePane) drawText(graphics, footer, sidebarX + 2, height - 31, sidebarWidth - 4,
-            statusIsError ? palette.red() : palette.muted());
+        if (!singlePane) {
+            boolean toasted = false;
+            if (statusMessage != null) {
+                if (statusMessage != toastShown) { toastShown = statusMessage; toastAt = System.currentTimeMillis(); }
+                boolean lasting = statusIsError || capturing || nativeCapture != null;
+                toasted = KeysetToast.draw(graphics, font, statusMessage,
+                    statusIsError ? KeysetToast.Kind.ERROR : lasting ? KeysetToast.Kind.INFO : KeysetToast.Kind.OK,
+                    System.currentTimeMillis() - toastAt, lasting ? 0 : KeysetToast.HOLD_MILLIS,
+                    sidebarX + 2, height - 35, sidebarWidth - 4);
+            }
+            if (!toasted && KeysetClient.hintsShown()) {
+                drawText(graphics, Component.translatable("keyset.footer_hint"), sidebarX + 2, height - 31,
+                    sidebarWidth - 4, palette.muted());
+            }
+        }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (showCategories()) {
             int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
@@ -2555,7 +2510,7 @@ public final class KeysetScreen extends ScaledScreen {
     private boolean isDividerAt(double x, double y) {
         if (singlePane) return false;
         int dividerX = panels.dividerX();
-        return y >= 64 && y <= height - 52 && x >= dividerX - 6 && x <= dividerX + 6;
+        return y >= 46 && y <= height - 52 && x >= dividerX - 6 && x <= dividerX + 6;
     }
 
     private int clampDividerX(int x) {
@@ -2589,10 +2544,10 @@ public final class KeysetScreen extends ScaledScreen {
             && mouseY >= categoryListTop && mouseY <= categoryListBottom;
         // The whole actions card scrolls the list, not only the rows themselves.
         boolean overActionList = mouseX >= mainX && mouseX <= mainX + mainWidth
-            && mouseY >= (singlePane ? viewport.contentTop() : 64) && mouseY <= (singlePane ? listBottom : height - 54);
+            && mouseY >= (singlePane ? viewport.contentTop() : 46) && mouseY <= (singlePane ? listBottom : height - 54);
 
         boolean overLeftColumn = !singlePane && maxLeftScroll > 0 && mouseX >= sidebarX && mouseX <= sidebarX + sidebarWidth
-            && mouseY >= 64 && mouseY <= height - 52;
+            && mouseY >= 46 && mouseY <= height - 52;
         if (overLeftColumn) {
             scrollLeftBy(-(int) Math.signum(scrollY) * 28);
             return true;

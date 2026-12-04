@@ -1,6 +1,7 @@
 package dev.keyset.profile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,22 +33,11 @@ class ProfileHelpersTest {
     }
 
     @Test
-    void exportFileNameIsSafeAndUnique() {
-        assertEquals("keyset-pvp-mode-12345678.json",
-                ProfileTransfer.fileName(profile("12345678-aaaa", "PvP Mode!")));
-        assertEquals("keyset-profile-abcdef01.json",
-                ProfileTransfer.fileName(profile("abcdef01-0000", "///")));
-        String longName = ProfileTransfer.fileName(profile("11111111-2222", "x".repeat(100)));
-        assertEquals("keyset-" + "x".repeat(32) + "-11111111.json", longName);
-    }
-
-    @Test
-    void countsOnlyJsonFiles() throws Exception {
-        assertEquals(0, ProfileTransfer.count(directory.resolve("missing")));
-        Files.writeString(directory.resolve("a.json"), "{}");
-        Files.writeString(directory.resolve("B.JSON"), "{}");
-        Files.writeString(directory.resolve("c.txt"), "x");
-        assertEquals(2, ProfileTransfer.count(directory));
+    void importsJsonAndOptionsFilesOnly() {
+        assertTrue(ProfileTransfer.isImportable(Path.of("keyset-profiles.json")));
+        assertTrue(ProfileTransfer.isImportable(Path.of("B.JSON")));
+        assertTrue(ProfileTransfer.isImportable(Path.of("options.txt")));
+        assertFalse(ProfileTransfer.isImportable(Path.of("screenshot.png")));
     }
 
     @Test

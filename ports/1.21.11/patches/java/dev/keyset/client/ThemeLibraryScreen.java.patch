@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/ThemeLibraryScreen.java
 +++ b/dev/keyset/client/ThemeLibraryScreen.java
-@@ -19,7 +19,7 @@
+@@ -18,7 +18,7 @@
  import java.util.Objects;
  import java.util.Set;
  import java.util.UUID;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -533,7 +533,7 @@
+@@ -445,7 +445,7 @@
      }
  
      @Override
@@ -18,7 +18,7 @@
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 9, innerWidth, UiTheme.text());
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_presets_label"),
-@@ -558,7 +558,7 @@
+@@ -470,7 +470,7 @@
          KeysetWidgets.drawText(graphics, font, statusMessage != null ? statusMessage
                          : Component.translatable("keyset.themes_transfer_hint"), innerX, statusY,
                  innerWidth, statusMessage == null ? UiTheme.muted() : statusIsError ? UiTheme.red() : UiTheme.accentText());
@@ -27,7 +27,7 @@
      }
  
      @Override
-@@ -607,7 +607,7 @@
+@@ -520,7 +520,7 @@
          }
  
          @Override
@@ -36,7 +36,7 @@
              if (theme == null) return;
              int x = getX(), y = getY(), width = getWidth(), height = getHeight();
              var palette = UiTheme.currentPalette();
-@@ -624,8 +624,8 @@
+@@ -537,8 +537,8 @@
              if (font.width(name) > nameWidth) {
                  name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
              }

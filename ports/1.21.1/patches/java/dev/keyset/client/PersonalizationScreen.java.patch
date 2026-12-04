@@ -15,7 +15,7 @@
  import net.minecraft.network.chat.Component;
  
  /** Controls the keyboard editor's size, input position, and color palette. */
-@@ -178,7 +176,7 @@
+@@ -205,7 +203,7 @@
              platformButtons[i].setSelected(platform == currentPlatform);
          }
          layoutButton(6, Component.translatable("keyset.appearance_legends_open"), layoutControlX,
@@ -24,7 +24,7 @@
          EditorScale.Mode[] sizes = EditorScale.Mode.values();
          int sizeWidth = Math.max(1, (controlsWidth - 3 * (sizes.length - 1)) / sizes.length);
          for (EditorScale.Mode size : sizes) {
-@@ -213,7 +211,7 @@
+@@ -254,7 +252,7 @@
  
      private void initColors(UiAppearance appearance) {
          themesButton = addButton(Component.empty(), innerX, contentY, innerWidth, 20,
@@ -33,7 +33,7 @@
          refreshPresetSelection();
  
          colorListTop = contentY + 28;
-@@ -332,7 +330,7 @@
+@@ -373,7 +371,7 @@
      private void openColorPicker(HexColorField field) {
          Integer draft = parseHex(colorBoxes.get(field).getValue());
          int initialColor = draft == null ? colorValue(field, KeysetClient.appearance()) : draft;
@@ -42,7 +42,7 @@
                  color -> {
                      String value = hex(color);
                      switch (field) {
-@@ -569,28 +567,28 @@
+@@ -636,28 +634,28 @@
      }
  
      @Override
@@ -80,7 +80,7 @@
      }
  
      private void scrollSettings(int change) {
-@@ -607,7 +605,14 @@
+@@ -674,7 +672,14 @@
      }
  
      @Override
@@ -96,7 +96,7 @@
          updateFocus(mouseX, mouseY);
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, layout.totalInnerWidth(), UiTheme.text());
-@@ -630,7 +635,7 @@
+@@ -697,7 +702,7 @@
              int errorY = footerY - 12;
              KeysetWidgets.drawText(graphics, font, error, innerX, errorY, layout.totalInnerWidth(), UiTheme.red());
          }
@@ -105,7 +105,7 @@
      }
  
      /** The preview follows the setting row under the cursor and keeps the last one when the cursor leaves. */
-@@ -662,7 +667,7 @@
+@@ -729,7 +734,7 @@
          };
      }
  
@@ -114,7 +114,7 @@
          for (HexColorField field : HexColorField.values()) {
              int row = field.ordinal();
              if (!isColorRowVisible(row)) continue;
-@@ -675,7 +680,7 @@
+@@ -742,7 +747,7 @@
              EditBox box = colorBoxes.get(field);
              PixelPainter.textField(graphics::fill, colorInputX, y + 2, colorInputWidth, 20,
                      UiTheme.currentPalette(), box.isFocused(), parseHex(box.getValue()) == null);
@@ -123,7 +123,7 @@
          }
          int opacityRow = COLOR_ROW_COUNT - 1;
          if (isColorRowVisible(opacityRow)) {
-@@ -686,7 +691,7 @@
+@@ -753,7 +758,7 @@
          drawScrollBar(graphics, colorListTop, COLOR_ROW_COUNT, colorCapacity, colorScroll);
      }
  
@@ -132,7 +132,7 @@
          if (capacity >= count) return;
          int trackHeight = capacity * COLOR_ROW_HEIGHT - 2;
          int thumbHeight = Math.max(12, trackHeight * capacity / count);
-@@ -695,19 +700,19 @@
+@@ -762,19 +767,19 @@
                  UiTheme.currentPalette(), false);
      }
  
@@ -155,7 +155,7 @@
              graphics.fill(x + 10, y + 3, x + 12, y + 10, UiTheme.border());
              graphics.fill(x + 9, y + 6, x + 13, y + 9, body);
              return;
-@@ -718,7 +723,7 @@
+@@ -785,7 +790,7 @@
          graphics.fill(x, y, x + 22, y + 19, colors.edge());
          graphics.fill(x + 1, y + 1, x + 21, y + 18, colors.face());
          String label = field == HexColorField.BOUND_KEY ? "A" : field == HexColorField.CONFLICT_KEY ? "!" : "-";
@@ -164,7 +164,7 @@
      }
  
      @Override
-@@ -729,7 +734,7 @@
+@@ -796,7 +801,7 @@
  
      @Override
      public void onClose() {
@@ -173,7 +173,7 @@
      }
  
      private final class ColorSwatchButton extends Button {
-@@ -743,7 +748,7 @@
+@@ -810,7 +815,7 @@
          }
  
          @Override

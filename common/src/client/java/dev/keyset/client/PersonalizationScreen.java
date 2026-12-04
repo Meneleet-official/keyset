@@ -31,12 +31,15 @@ public final class PersonalizationScreen extends ScaledScreen {
     private static final String[] LAYOUT_LABELS = {"keyset.appearance_input_label", "keyset.appearance_keyboard_scale_label",
             "keyset.appearance_mouse_scale_label", "keyset.appearance_row_height_label",
             "keyset.appearance_keyboard_format", "keyset.appearance_platform_label",
-            "keyset.appearance_legends_label", "keyset.appearance_ui_size_label"};
+            "keyset.appearance_legends_label", "keyset.appearance_ui_size_label",
+            "keyset.settings_hints_label", "keyset.settings_priority_label", "keyset.settings_backup_label"};
     private static final AppearancePreviewRenderer.Focus[] FOCUS_BY_ROW = {
             AppearancePreviewRenderer.Focus.LAYOUT, AppearancePreviewRenderer.Focus.KEYBOARD,
             AppearancePreviewRenderer.Focus.MOUSE, AppearancePreviewRenderer.Focus.ROWS,
             AppearancePreviewRenderer.Focus.KEYBOARD, AppearancePreviewRenderer.Focus.KEYBOARD,
-            AppearancePreviewRenderer.Focus.KEYBOARD, AppearancePreviewRenderer.Focus.LAYOUT};
+            AppearancePreviewRenderer.Focus.KEYBOARD, AppearancePreviewRenderer.Focus.LAYOUT,
+            AppearancePreviewRenderer.Focus.LAYOUT, AppearancePreviewRenderer.Focus.LAYOUT,
+            AppearancePreviewRenderer.Focus.LAYOUT};
     private static final int[] SCALES = {UiAppearance.AUTO_SCALE, 60, 80, 100};
 
     private final Screen parent;
@@ -114,11 +117,35 @@ public final class PersonalizationScreen extends ScaledScreen {
         else initColors(appearance);
 
         int footerGap = 4;
-        int footerWidth = Math.max(1, (layout.totalInnerWidth() - footerGap) / 2);
+        int footerWidth = Math.max(1, (layout.totalInnerWidth() - footerGap * 2) / 3);
         addButton(Component.translatable("keyset.appearance_reset"), innerX, footerY,
                 footerWidth, 20, ignored -> resetAppearance());
-        addButton(Component.translatable("keyset.done"), innerX + footerWidth + footerGap, footerY,
-                layout.totalInnerWidth() - footerWidth - footerGap, 20, ignored -> onClose());
+        addButton(Component.translatable("keyset.interface_export"), innerX + footerWidth + footerGap, footerY,
+                footerWidth, 20, ignored -> exportInterface());
+        int doneX = innerX + (footerWidth + footerGap) * 2;
+        addButton(Component.translatable("keyset.done"), doneX, footerY,
+                innerX + layout.totalInnerWidth() - doneX, 20, ignored -> onClose(),
+                KeysetWidgets.ButtonStyle.PRIMARY);
+    }
+
+    /** Writes the whole library (profiles, themes, interface) to one zip and shows the folder. */
+    private void exportBackup() {
+        try {
+            KeysetScreen.openFolder(KeysetClient.exportBackup().getParent());
+            error = null;
+        } catch (IOException | RuntimeException failure) {
+            error = KeysetClient.operationError(failure);
+        }
+    }
+
+    /** Writes the interface settings to their own file and shows the folder. */
+    private void exportInterface() {
+        try {
+            KeysetScreen.openFolder(KeysetClient.exportInterface().getParent());
+            error = null;
+        } catch (IOException | RuntimeException failure) {
+            error = KeysetClient.operationError(failure);
+        }
     }
 
     private void initLayout(UiAppearance appearance) {
@@ -189,6 +216,20 @@ public final class PersonalizationScreen extends ScaledScreen {
                     ? layoutControlX + controlsWidth - sizeX : sizeWidth, ignored -> setInterfaceSize(size))
                     .setSelected(size == InterfaceScale.mode());
         }
+        boolean hints = KeysetClient.hintsShown();
+        layoutButton(8, Component.translatable("keyset.settings_off"), layoutControlX, half,
+                ignored -> setHints(false)).setSelected(!hints);
+        layoutButton(8, Component.translatable("keyset.settings_on"), layoutControlX + half + gap,
+                controlsWidth - half - gap, ignored -> setHints(true)).setSelected(hints);
+        String priorityId = KeysetClient.priorityProfileId();
+        Component priorityName = Component.translatable("keyset.settings_priority_none");
+        for (var profile : KeysetClient.profiles().profiles()) {
+            if (profile.id().equals(priorityId)) priorityName = Component.literal(profile.name());
+        }
+        layoutButton(9, priorityName, layoutControlX, controlsWidth, ignored -> cyclePriority())
+                .setSelected(priorityId != null);
+        layoutButton(10, Component.translatable("keyset.settings_backup_save"), layoutControlX, controlsWidth,
+                ignored -> exportBackup());
         layoutCapacity = Math.max(1, Math.min(LAYOUT_LABELS.length,
                 (layout.settingsBottom() - contentY) / COLOR_ROW_HEIGHT));
         layoutScroll = Math.max(0, Math.min(layoutScroll, LAYOUT_LABELS.length - layoutCapacity));
@@ -469,6 +510,32 @@ public final class PersonalizationScreen extends ScaledScreen {
                 current.accentColor(), current.panelColor(), current.panelOpacity()))) {
             for (int i = 0; i < rowHeightButtons.length; i++) rowHeightButtons[i].setSelected(new int[]{18, 25, 32}[i] == rowHeight);
         }
+    }
+
+    private void setHints(boolean shown) {
+        try {
+            KeysetClient.setHintsShown(shown);
+            error = null;
+        } catch (IOException | RuntimeException failure) {
+            error = KeysetClient.operationError(failure);
+        }
+        init();
+    }
+
+    /** Steps through "none" and every profile: the priority profile is applied at once when exported and imported. */
+    private void cyclePriority() {
+        var profiles = KeysetClient.profiles().profiles();
+        String current = KeysetClient.priorityProfileId();
+        int index = -1;
+        for (int i = 0; i < profiles.size(); i++) if (profiles.get(i).id().equals(current)) index = i;
+        String next = index + 1 < profiles.size() ? profiles.get(index + 1).id() : null;
+        try {
+            KeysetClient.setPriorityProfile(next);
+            error = null;
+        } catch (IOException | RuntimeException failure) {
+            error = KeysetClient.operationError(failure);
+        }
+        init();
     }
 
     private void setInterfaceSize(EditorScale.Mode size) {

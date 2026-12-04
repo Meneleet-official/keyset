@@ -1,5 +1,7 @@
 package dev.keyset;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.keyset.client.KeysetScreen;
 import dev.keyset.client.ResourcePackThemes;
@@ -11,6 +13,10 @@ import dev.keyset.mixin.KeyMappingAccessor;
 import dev.keyset.mixin.MinecraftServerAccessor;
 import dev.keyset.profile.Binding;
 import dev.keyset.profile.ClientPreferences;
+import dev.keyset.profile.InterfacePreset;
+import dev.keyset.profile.LibraryBackup;
+import dev.keyset.profile.ModpackPreset;
+import dev.keyset.profile.OptionsFile;
 import dev.keyset.profile.ProfileBackups;
 import dev.keyset.profile.ProfileCycle;
 import dev.keyset.profile.ProfileTransfer;
@@ -31,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,6 +57,10 @@ public final class KeysetClient {
     private static Path settingsFile;
     private static boolean loaded;
     private static String error = "";
+    private static String modpackProfileId;
+    private static Boolean hintsShown;
+    private static String priorityProfileId;
+    private static boolean priorityLoaded;
     private static KeyMapping open;
     private static BindingPlatform platform = new BindingPlatform() {};
     private static boolean assigning;
@@ -112,8 +123,18 @@ public final class KeysetClient {
 
     public static Component name(KeyMapping mapping) {
         var external = ExternalHotkeys.get(mapping);
-        return external == null ? Component.translatable(mapping.getName()) : external.name();
+        return external == null ? readableName(mapping.getName()) : external.name();
     }
+
+    /**
+     * The translated action name, or, for a mod that ships no translation, the id made readable
+     * ("gui.xaero_display_all_sets" becomes "Xaero display all sets") instead of the raw key.
+     */
+    static Component readableName(String id) {
+        if (net.minecraft.locale.Language.getInstance().has(id)) return Component.translatable(id);
+        return Component.literal(dev.keyset.editor.ActionNames.humanize(id));
+    }
+
 
     public static Component categoryLabel(KeyMapping.Category category) { return ExternalHotkeys.categoryLabel(category); }
     public static boolean multiKeyCapture(KeyMapping mapping) { return ExternalHotkeys.get(mapping) != null; }
@@ -181,8 +202,110 @@ public final class KeysetClient {
             error = "keyset.error.storage";
         }
         liveBaseline = snapshot();
+        if (error.isEmpty()) applyModpackPreset();
+        liveBaseline = snapshot();
         revision++;
         watchSharedFiles();
+    }
+
+    private static Path modpackDirectory() {
+        return ProfilePaths.instanceDirectory(Minecraft.getInstance().gameDirectory.toPath());
+    }
+
+    /**
+     * Applies the layout and interface settings a modpack ships in {@code config/keyset/modpack.json}, once per
+     * {@code presetVersion}. A broken file is logged and skipped; nothing of the player's is deleted.
+     */
+    private static void applyModpackPreset() {
+        applyModpackInterface();
+        Path directory = modpackDirectory();
+        Path file = directory.resolve(ModpackPreset.FILE_NAME);
+        if (!Files.isRegularFile(file)) return;
+        try {
+            ModpackPreset preset = ModpackPreset.read(file);
+            modpackProfileId = preset.profileId();
+            Path appliedFile = directory.resolve(ModpackPreset.APPLIED_FILE_NAME);
+            if (ModpackPreset.appliedVersion(appliedFile, preset.packId()) >= preset.presetVersion()) return;
+            installModpackPreset(preset);
+            ModpackPreset.markApplied(appliedFile, preset.packId(), preset.presetVersion());
+            LOG.info("Applied modpack preset {} version {}", preset.packId(), preset.presetVersion());
+        } catch (IOException | RuntimeException failure) {
+            LOG.warn("Cannot apply the modpack preset {}", file, failure);
+        }
+    }
+
+    /** Applies {@code modpack-interface.json} (hidden categories and mods, theme) once per its {@code version}. */
+    private static void applyModpackInterface() {
+        Path directory = modpackDirectory();
+        Path file = directory.resolve(InterfacePreset.FILE_NAME);
+        if (!Files.isRegularFile(file)) return;
+        try {
+            InterfacePreset preset = InterfacePreset.read(file);
+            Path appliedFile = directory.resolve(InterfacePreset.APPLIED_FILE_NAME);
+            if (ModpackPreset.appliedVersion(appliedFile, "interface") >= preset.version()) return;
+            applyInterface(preset);
+            preferences.save();
+            ModpackPreset.markApplied(appliedFile, "interface", preset.version());
+            LOG.info("Applied modpack interface version {}", preset.version());
+        } catch (IOException | RuntimeException failure) {
+            LOG.warn("Cannot apply the modpack interface {}", file, failure);
+        }
+    }
+
+    private static void installModpackPreset(ModpackPreset preset) throws IOException {
+        // The pack's profile belongs to this installation only: keep profiles in the instance folder, not the shared one.
+        if (profilesShared()) setProfilesShared(false);
+        store.installPackProfile(preset.profileId(), preset.profileName(), preset.bindings(), preset.priority());
+        apply(store.active());
+        store.save();
+    }
+
+    /** Applies an interface file. Returns whether anything changed. */
+    private static boolean applyInterface(InterfacePreset preset) {
+        boolean changed = false;
+        for (String id : preset.hiddenCategories()) {
+            if (preferences.isCategoryHidden(id)) continue;
+            preferences.setCategoryHidden(id, true);
+            changed = true;
+        }
+        for (String id : preset.hiddenMods()) {
+            if (preferences.isModHidden(id)) continue;
+            preferences.setModHidden(id, true);
+            changed = true;
+        }
+        if (preset.appearance() != null) {
+            UiAppearance next = preset.appearance().applyTo(preferences.appearance());
+            if (!ResourcePackThemes.samePalette(preferences.appearance(), next)) {
+                preferences.setAppearance(next);
+                preferences.setResourceTheme(null);
+                changed = true;
+            }
+        }
+        if (preset.resourceTheme() != null && !preset.resourceTheme().equals(preferences.resourceTheme())) {
+            try {
+                preferences.setResourceTheme(preset.resourceTheme());
+                changed = true;
+            } catch (RuntimeException unknownTheme) {
+                LOG.warn("Ignoring the theme {}", preset.resourceTheme(), unknownTheme);
+            }
+        }
+        return changed;
+    }
+
+    /** Id of the profile the modpack ships, or null when this installation has no modpack preset. */
+    public static String modpackProfileId() { ensureLoaded(); return modpackProfileId; }
+
+    /** Puts the modpack's own layout back, without touching the player's other profiles. */
+    public static void resetToModpackProfile() throws IOException {
+        ensureLoaded();
+        Path file = modpackDirectory().resolve(ModpackPreset.FILE_NAME);
+        ModpackPreset preset = ModpackPreset.read(file);
+        save();
+        store.installPackProfile(preset.profileId(), preset.profileName(), preset.bindings());
+        apply(store.active());
+        persistProfiles();
+        liveBaseline = snapshot();
+        revision++;
     }
 
     /** Shared files live in the shared folder and, for per-instance profiles, in the instance folder. */
@@ -385,7 +508,7 @@ public final class KeysetClient {
             cachedActionRevision = revision;
             cachedActionLanguage = language;
         }
-        return cachedActionNames.getOrDefault(actionId, Component.literal(actionId));
+        return cachedActionNames.getOrDefault(actionId, readableName(actionId));
     }
 
     public static Component displayBinding(Binding value) {
@@ -768,54 +891,198 @@ public final class KeysetClient {
                 .toAbsolutePath().normalize();
     }
 
-    public static int transferFileCount() throws IOException {
-        return ProfileTransfer.count(transferDirectory());
-    }
-
-    /** Saves one portable JSON file containing the active profile and its native settings. */
-    public static Path exportActiveProfile() throws IOException {
-        ensureLoaded();
-        return exportProfile(store.active().id());
-    }
-
-    /** Saves one portable JSON file for the profile with the given id and returns where it was written. */
+    /**
+     * Writes one profile's keys into a Keyset file in the transfer folder and returns its path. A profile marked
+     * as priority is exported as priority. Interface settings are not part of it, see {@link #exportInterface()}.
+     */
     public static Path exportProfile(String id) throws IOException {
         ensureLoaded();
         save();
-        Profile profile = store.profiles().stream().filter(candidate -> candidate.id().equals(id)).findFirst()
+        Profile profile = store.profiles().stream().filter(p -> p.id().equals(id)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown profile"));
-        Path destination = transferDirectory().resolve(ProfileTransfer.fileName(profile));
-        store.exportProfile(profile.id(), destination);
+        ModpackPreset preset = new ModpackPreset(id, exportVersion(), profile.name(), profile.bindings(),
+                id.equals(priorityProfileId()));
+        String safe = profile.name().replaceAll("[^\\p{L}\\p{N}._-]+", "_");
+        Path destination = transferDirectory().resolve("keyset-" + (safe.isBlank() ? "profile" : safe) + ".json");
+        preset.write(destination);
         return destination;
     }
 
-    /** Exports every profile to its own portable file and returns how many were written. */
-    public static int exportAllProfiles() throws IOException {
+    /**
+     * Writes this installation's interface settings (hidden categories and mods, theme, colors) into their own file in
+     * the transfer folder and returns its path.
+     */
+    public static Path exportInterface() throws IOException {
         ensureLoaded();
-        save();
-        int count = 0;
-        for (Profile profile : List.copyOf(store.profiles())) {
-            store.exportProfile(profile.id(), transferDirectory().resolve(ProfileTransfer.fileName(profile)));
-            count++;
-        }
-        return count;
+        Path destination = transferDirectory().resolve("keyset-interface.json");
+        currentInterface().write(destination);
+        return destination;
     }
 
-    /** Merges portable profiles into this installation while leaving its active profile selected. */
-    public static int importTransferredProfiles() throws IOException {
+    private static InterfacePreset currentInterface() {
+        UiAppearance appearance = preferences.appearance();
+        boolean customColors = !ResourcePackThemes.samePalette(appearance, UiAppearance.defaults());
+        return new InterfacePreset(exportVersion(),
+                List.copyOf(preferences.hiddenCategories()), List.copyOf(preferences.hiddenMods()),
+                preferences.resourceTheme(), customColors ? SavedTheme.capture("Interface", appearance) : null);
+    }
+
+    /**
+     * Writes every profile, every saved theme and the interface settings into one zip in the transfer folder and
+     * returns its path. Dropping the zip on Keyset adds whatever is missing.
+     */
+    public static Path exportBackup() throws IOException {
         ensureLoaded();
+        save();
+        List<ModpackPreset> profiles = new ArrayList<>();
+        for (Profile profile : store.profiles()) {
+            profiles.add(new ModpackPreset(profile.id(), exportVersion(), profile.name(), profile.bindings(), false));
+        }
+        Path destination = transferDirectory().resolve("keyset-backup.zip");
+        LibraryBackup.write(destination, profiles, themeStore().themes(), currentInterface());
+        return destination;
+    }
+
+    /** Minutes since 2026-01-01, so a newer export of a pack always has the higher preset version. */
+    private static int exportVersion() {
+        return (int) Math.max(1, (System.currentTimeMillis() - 1_767_225_600_000L) / 60_000L);
+    }
+
+    /** The profile this installation marks as priority, or null. Exported files carry the mark. */
+    public static String priorityProfileId() {
+        ensureLoaded();
+        if (!priorityLoaded) {
+            priorityLoaded = true;
+            try { priorityProfileId = Files.readString(modpackDirectory().resolve("priority-profile.txt")).strip(); }
+            catch (IOException absent) { priorityProfileId = null; }
+            if (priorityProfileId != null && priorityProfileId.isEmpty()) priorityProfileId = null;
+        }
+        return priorityProfileId;
+    }
+
+    /**
+     * Whether the short how-to lines (what to press, what is saved) are shown. Off by default; the choice is kept in
+     * {@code config/keyset/hints.txt} of this installation.
+     */
+    public static boolean hintsShown() {
+        if (hintsShown == null) {
+            try { hintsShown = Files.exists(modpackDirectory().resolve("hints.txt")); }
+            catch (RuntimeException unavailable) { return false; }
+        }
+        return hintsShown;
+    }
+
+    public static void setHintsShown(boolean shown) throws IOException {
+        Path file = modpackDirectory().resolve("hints.txt");
+        if (shown) {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "on" + System.lineSeparator());
+        } else {
+            Files.deleteIfExists(file);
+        }
+        hintsShown = shown;
+    }
+
+    /** Makes the profile the priority one, or with null clears the mark. */
+    public static void setPriorityProfile(String id) throws IOException {
+        ensureLoaded();
+        if (id != null && !id.equals(priorityProfileId())) togglePriority(id);
+        else if (id == null && priorityProfileId() != null) togglePriority(priorityProfileId());
+    }
+
+    /** Marks the profile as priority, or clears the mark when it already has it. Returns the new state. */
+    public static boolean togglePriority(String id) throws IOException {
+        ensureLoaded();
+        boolean on = !id.equals(priorityProfileId());
+        Path file = modpackDirectory().resolve("priority-profile.txt");
+        if (on) {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, id + "\n");
+        } else {
+            Files.deleteIfExists(file);
+        }
+        priorityProfileId = on ? id : null;
+        return on;
+    }
+
+    /**
+     * Imports what was dropped on Keyset: Keyset key files, interface files, older profile
+     * exports and Minecraft options.txt files. Other kinds are ignored. Returns how many imports changed something.
+     */
+    public static int importFiles(List<Path> files) throws IOException {
+        ensureLoaded();
+        List<Path> importable = files.stream().filter(ProfileTransfer::isImportable).toList();
+        if (importable.isEmpty()) return 0;
+        List<ModpackPreset> presets = new ArrayList<>();
+        List<InterfacePreset> interfaces = new ArrayList<>();
+        List<Path> others = new ArrayList<>();
+        int restoredThemes = 0;
+        Path unpacked = null;
+        for (Path path : List.copyOf(importable)) {
+            if (LibraryBackup.isBackup(path)) {
+                if (unpacked == null) unpacked = Files.createTempDirectory("keyset-backup");
+                LibraryBackup.Contents contents = LibraryBackup.extract(path, unpacked.resolve(Integer.toString(importable.indexOf(path))));
+                for (Path file : contents.profiles()) presets.add(ModpackPreset.read(file, false));
+                for (Path file : contents.themes()) {
+                    int before = themeStore().themes().size();
+                    themeStore().importFile(file);
+                    if (themeStore().themes().size() > before) restoredThemes++;
+                }
+                if (contents.interfaceFile() != null) interfaces.add(InterfacePreset.read(contents.interfaceFile()));
+                continue;
+            }
+            if (OptionsFile.isOptionsFile(path)) { others.add(path); continue; }
+            JsonElement parsed;
+            try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) { parsed = JsonParser.parseReader(reader); }
+            catch (RuntimeException unreadable) { throw new IOException("Not a Keyset file: " + path, unreadable); }
+            if (ModpackPreset.isPreset(parsed)) presets.add(ModpackPreset.read(path, false));
+            else if (InterfacePreset.isInterface(parsed)) interfaces.add(InterfacePreset.read(path));
+            else others.add(path);
+        }
         int[] imported = {0};
-        transaction(tx -> {
+        if (!presets.isEmpty() || !others.isEmpty()) transaction(tx -> {
             createBackup("import");
             tx.commitIfChanged(() -> {
-                imported[0] = store.importDirectory(transferDirectory());
+                imported[0] = others.isEmpty() ? 0 : store.importFiles(others, KeysetClient::optionsProfileName);
+                for (ModpackPreset preset : presets) {
+                    boolean added = preset.priority()
+                            ? store.installPackProfile(preset.profileId(), preset.profileName(), preset.bindings(), true) != null
+                            : store.addImported(preset.profileName(), preset.bindings());
+                    if (added) {
+                        imported[0]++;
+                        if (preset.priority()) apply(store.active());
+                    }
+                }
                 if (imported[0] == 0) return false;
                 persistProfiles();
                 revision++;
                 return true;
             });
         });
-        return imported[0];
+        for (InterfacePreset preset : interfaces) {
+            boolean[] changed = {false};
+            editDisplayPreferences(() -> changed[0] = applyInterface(preset));
+            if (changed[0] && imported[0] == 0) imported[0] = 1;
+        }
+        if (unpacked != null) deleteQuietly(unpacked);
+        return imported[0] + restoredThemes;
+    }
+
+    private static void deleteQuietly(Path directory) {
+        try (var walk = Files.walk(directory)) {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        } catch (IOException | RuntimeException ignored) {
+            // A leftover temporary folder is harmless.
+        }
+    }
+
+    /** "Options" plus the folder the file sits in, which is usually the instance or modpack name. */
+    private static String optionsProfileName(Path file) {
+        Path folder = file.toAbsolutePath().getParent();
+        String name = folder == null || folder.getFileName() == null ? "" : folder.getFileName().toString();
+        if (name.isBlank() || name.equals(".minecraft") || name.equals("minecraft")) return "Options";
+        String label = "Options: " + name;
+        return label.length() > 48 ? label.substring(0, 48).stripTrailing() : label;
     }
 
     public static void bind(KeyMapping mapping, Binding value) throws IOException {

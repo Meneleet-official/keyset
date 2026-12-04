@@ -9,6 +9,7 @@ import dev.keyset.editor.MouseDiagramLayout;
 import dev.keyset.editor.MouseDiagramPainter;
 import dev.keyset.editor.PixelPainter;
 import dev.keyset.profile.AppearancePalette;
+import dev.keyset.profile.KeyboardFormFactor;
 import dev.keyset.profile.UiAppearance;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -97,7 +98,9 @@ public final class AppearancePreviewRenderer implements AutoCloseable {
         layoutSchematic(graphics, font, x + 4, schematicTop, width - 8, SCHEMATIC_HEIGHT, appearance, palette);
         int keyboardLabelY = schematicTop + SCHEMATIC_HEIGHT + 6;
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.input_keyboard")
-                        .append(" · " + appearance.keyboardFormFactor().label()),
+                        .append(" · ").append(appearance.keyboardFormFactor() == KeyboardFormFactor.AUTO
+                                ? Component.translatable("keyset.appearance_auto")
+                                : Component.literal(appearance.keyboardFormFactor().label())),
                 x + 6, keyboardLabelY, width - 12, palette.muted());
         int keyboardHeight = keyboardHeight(width);
         keyboard(graphics, font, x + 4, keyboardLabelY + 12, width - 8, keyboardHeight, appearance, language, palette);

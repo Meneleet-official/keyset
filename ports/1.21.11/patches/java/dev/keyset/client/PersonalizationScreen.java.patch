@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -607,7 +607,7 @@
+@@ -674,7 +674,7 @@
      }
  
      @Override
@@ -18,7 +18,7 @@
          updateFocus(mouseX, mouseY);
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, layout.totalInnerWidth(), UiTheme.text());
-@@ -630,7 +630,7 @@
+@@ -697,7 +697,7 @@
              int errorY = footerY - 12;
              KeysetWidgets.drawText(graphics, font, error, innerX, errorY, layout.totalInnerWidth(), UiTheme.red());
          }
@@ -27,7 +27,7 @@
      }
  
      /** The preview follows the setting row under the cursor and keeps the last one when the cursor leaves. */
-@@ -662,7 +662,7 @@
+@@ -729,7 +729,7 @@
          };
      }
  
@@ -36,7 +36,7 @@
          for (HexColorField field : HexColorField.values()) {
              int row = field.ordinal();
              if (!isColorRowVisible(row)) continue;
-@@ -675,7 +675,7 @@
+@@ -742,7 +742,7 @@
              EditBox box = colorBoxes.get(field);
              PixelPainter.textField(graphics::fill, colorInputX, y + 2, colorInputWidth, 20,
                      UiTheme.currentPalette(), box.isFocused(), parseHex(box.getValue()) == null);
@@ -45,7 +45,7 @@
          }
          int opacityRow = COLOR_ROW_COUNT - 1;
          if (isColorRowVisible(opacityRow)) {
-@@ -686,7 +686,7 @@
+@@ -753,7 +753,7 @@
          drawScrollBar(graphics, colorListTop, COLOR_ROW_COUNT, colorCapacity, colorScroll);
      }
  
@@ -54,7 +54,7 @@
          if (capacity >= count) return;
          int trackHeight = capacity * COLOR_ROW_HEIGHT - 2;
          int thumbHeight = Math.max(12, trackHeight * capacity / count);
-@@ -695,19 +695,19 @@
+@@ -762,19 +762,19 @@
                  UiTheme.currentPalette(), false);
      }
  
@@ -77,7 +77,7 @@
              graphics.fill(x + 10, y + 3, x + 12, y + 10, UiTheme.border());
              graphics.fill(x + 9, y + 6, x + 13, y + 9, body);
              return;
-@@ -718,7 +718,7 @@
+@@ -785,7 +785,7 @@
          graphics.fill(x, y, x + 22, y + 19, colors.edge());
          graphics.fill(x + 1, y + 1, x + 21, y + 18, colors.face());
          String label = field == HexColorField.BOUND_KEY ? "A" : field == HexColorField.CONFLICT_KEY ? "!" : "-";
@@ -86,7 +86,7 @@
      }
  
      @Override
-@@ -743,7 +743,7 @@
+@@ -810,7 +810,7 @@
          }
  
          @Override

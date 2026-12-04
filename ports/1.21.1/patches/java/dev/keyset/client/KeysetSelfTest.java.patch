@@ -27,7 +27,7 @@
              if (step.after() != null) step.after().accept(screen);
              LOG.info("KEYSET-SELFTEST open {} ({}x{} gui)", step.name(), minecraft.getWindow().getGuiScaledWidth(),
                  minecraft.getWindow().getGuiScaledHeight());
-@@ -269,7 +269,7 @@
+@@ -277,7 +277,7 @@
      private static Screen inner(String name) {
          try {
              // Built from the editor that is on screen, as in play: an editor that was never shown has no font yet.

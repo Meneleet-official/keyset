@@ -1,3 +1,24 @@
+# 1.5.0 - modpack authors, simpler transfer (in development)
+
+- The export/import screen is gone. Each profile row has an export icon that writes one file with the profile's keys only. Interface settings (hidden categories and mods, theme, colors) have their own **Export interface** button in the personalization window and their own file. Import is dropping a file on the profile list or the editor.
+- A Minecraft `options.txt` dropped the same way becomes a profile.
+- The priority profile is chosen in the style settings (Layout -> Priority profile), not in the profile list: its export is applied at once on import, or on the first launch when it ships as `modpack.json` (`"priority"`, true by default). Nothing is locked.
+- Themes: one-click export per theme and drag-and-drop import; the clipboard and folder buttons are gone.
+- The mouse diagram keeps its square keycap look; it gets a seam between the click plates and the palm rest, and the stray line in the side view is gone.
+- One-file backup: Style -> Layout -> Backup writes every profile, saved theme and the interface settings into a zip; dropping the zip on the profile list or the editor restores what is missing.
+- Status messages are small toast plates with a colored edge (a warning icon for errors) that fade out; errors stay until the next action.
+- The how-to lines ("press a key...", "changes are saved at once") are off by default and can be turned on in the style settings (Layout -> Hints); the "choose an action on the right" line is gone.
+- Actions of mods that ship no translation get a readable name ("Xaero display all sets") instead of the raw key, including in the profile comparison.
+- Confirmations (reset, delete, unbind) use a Keyset-styled dialog instead of the vanilla one.
+- Back and close buttons are consistent across windows ("Done"), and the keyboard preview shows a localized "Auto".
+- The keyboard legend now includes "Free" (no binding), which explains the darker keys.
+
+- A modpack can ship `config/keyset/modpack.json`: a key layout added as a profile and made active on the first launch. It is applied once per `presetVersion`; the player's profiles stay untouched and nothing is locked.
+- The pack profile is added to this installation only: the first time the preset is applied, profiles for this installation switch to "this instance only".
+- The pack profile is marked "modpack" in the profile list; clicking it while active restores the pack's keys.
+- An optional `config/keyset/modpack-interface.json` ships hidden categories and mods and a theme, applied once per its `version`.
+- README has a section for modpack authors, with an example file in `docs/modpack-example`.
+
 # 1.4.0 - keyboard style
 
 - One visual style: flat panels, and buttons and bindings are keycaps shaped like the keys on the on-screen keyboard. The mouse buttons are drawn the same way; the small controls at the side of a row are plain icons.

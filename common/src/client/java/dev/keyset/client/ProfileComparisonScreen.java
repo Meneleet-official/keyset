@@ -91,8 +91,8 @@ public final class ProfileComparisonScreen extends ScaledScreen {
         int applyWidth = Math.min(134, Math.max(82, (width - 48) / 3));
         int footerY = height - 34;
         KeysetWidgets.FlatButton backButton = addRenderableWidget(KeysetWidgets.flatButton(width - 16 - backWidth,
-            footerY, backWidth, 24, Component.translatable("keyset.compare_back"), button -> onClose(),
-            KeysetWidgets.ButtonStyle.QUIET));
+            footerY, backWidth, 24, Component.translatable("keyset.done"), button -> onClose(),
+            KeysetWidgets.ButtonStyle.ACTION));
         int applyX = backButton.getX() - applyWidth - 6;
         applyButton = addRenderableWidget(KeysetWidgets.flatButton(applyX, footerY, applyWidth, 24,
             Component.translatable("keyset.compare_apply"), button -> applySelection(), KeysetWidgets.ButtonStyle.PRIMARY));

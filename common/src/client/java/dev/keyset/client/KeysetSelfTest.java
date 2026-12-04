@@ -198,7 +198,16 @@ public final class KeysetSelfTest {
         }
         result.add(new Step("09-profiles", () -> inner("ProfilePicker")));
         result.add(new Step("10-editor-again", () -> new KeysetScreen(null)));
-        result.add(new Step("11-transfer", () -> inner("TransferScreen")));
+        result.add(new Step("11-toast-ok", () -> {
+            KeysetScreen screen = new KeysetScreen(null);
+            screen.notice(Component.translatable("keyset.undo_done"), false);
+            return screen;
+        }));
+        result.add(new Step("12-toast-error", () -> {
+            KeysetScreen screen = new KeysetScreen(null);
+            screen.notice(Component.translatable("keyset.error.storage"), true);
+            return screen;
+        }));
         return result;
     }
 
@@ -251,7 +260,6 @@ public final class KeysetSelfTest {
         result.add(new Step(prefix + "editor", () -> new KeysetScreen(null)));
         result.add(new Step(prefix + "profiles", () -> inner("ProfilePicker")));
         result.add(new Step(prefix + "editor-again", () -> new KeysetScreen(null)));
-        result.add(new Step(prefix + "transfer", () -> inner("TransferScreen")));
         result.add(new Step(prefix + "personalization", () -> new PersonalizationScreen(null)));
         result.add(new Step(prefix + "themes", () -> new ThemeLibraryScreen(new TitleScreen(), () -> { })));
         result.add(new Step(prefix + "legends", () -> new KeyboardStyleScreen(null)));

@@ -40,7 +40,8 @@ public final class PixelPainter {
     /** Interface icons, hand drawn as white-on-transparent PNGs in {@code textures/gui/icon}. */
     public enum Icon {
         CLOSE("close"), PENCIL("edit"), TRASH("delete"), PLUS("add"), MINUS("minus"), UNDO("undo"),
-        RESET("reset"), CHEVRON_DOWN("arrow_down"), CHEVRON_RIGHT("arrow_right"), WARN("warning"), GLOBE("auto");
+        RESET("reset"), CHEVRON_DOWN("arrow_down"), CHEVRON_RIGHT("arrow_right"), WARN("warning"), GLOBE("auto"),
+        EXPORT("export");
 
         private final int width, height;
         private final boolean[] pixels;

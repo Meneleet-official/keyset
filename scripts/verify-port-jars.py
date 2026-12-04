@@ -10,8 +10,8 @@ parser.add_argument('versions', nargs='*', default=['26.2', '1.21.11', '1.21.1',
 args = parser.parse_args()
 repository = Path(__file__).resolve().parents[1]
 targets = {'26.2': 25, '1.21.11': 21, '1.21.1': 21, '1.20.1': 17}
-# The 1.20.1 port has not been brought up to 1.4.0 yet.
-releases = {'26.2': '1.4.0', '1.21.11': '1.4.0', '1.21.1': '1.4.0', '1.20.1': '1.2.1'}
+# The 1.20.1 port has not been brought up to 1.5.0 yet.
+releases = {'26.2': '1.5.0', '1.21.11': '1.5.0', '1.21.1': '1.5.0', '1.20.1': '1.2.1'}
 for version in args.versions:
     java = targets[version]
     release = releases[version]

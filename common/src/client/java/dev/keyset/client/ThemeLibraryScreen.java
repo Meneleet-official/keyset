@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,7 +22,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -46,10 +44,10 @@ public final class ThemeLibraryScreen extends ScaledScreen {
     private EditBox nameBox;
     private KeysetWidgets.FlatButton saveButton;
     private KeysetWidgets.FlatButton[] presetButtons = new KeysetWidgets.FlatButton[0];
-    private KeysetWidgets.FlatButton copyButton, fileButton, deleteButton, applyButton;
+    private KeysetWidgets.FlatButton fileButton, deleteButton, applyButton;
     private int panelX, panelY, panelWidth, panelHeight, innerX, innerWidth;
     private int nameInputX, nameInputY, nameInputWidth;
-    private int listTop, listBottom, statusY, transferY, transferY2, footerY, scroll, capacity;
+    private int listTop, listBottom, statusY, transferY, footerY, scroll, capacity;
     /** The theme count changed the card height; widgets are rebuilt on the next tick, outside any button callback. */
     private boolean relayoutPending;
     private boolean reuseThemes;
@@ -77,14 +75,13 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         innerWidth = Math.max(1, panelWidth - 24);
         footerY = panelY + panelHeight - 26;
         transferY = footerY - 24;
-        transferY2 = transferY - 24;
-        statusY = transferY2 - 15;
+        statusY = transferY - 15;
         nameInputY = panelY + 33 + ((PRESETS.size() + 1) / 2) * 21 + 3;
         listTop = nameInputY + 23;
         listBottom = statusY - 5;
         if (listBottom - listTop < ROW_HEIGHT - 2) {
             // Very short windows: move the status line down so it clears the single theme row.
-            statusY = transferY2 - 9;
+            statusY = transferY - 9;
             listBottom = statusY - 1;
         }
         capacity = Math.max(1, (listBottom - listTop) / ROW_HEIGHT);
@@ -101,7 +98,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
     private int fittedPanelHeight() {
         // Everything above the list: heading, preset rows and the name editor.
         int top = 33 + ((PRESETS.size() + 1) / 2) * 21 + 3 + 23;
-        int content = top + 94 + Math.max(3, themes.size()) * ROW_HEIGHT;
+        int content = top + 70 + Math.max(3, themes.size()) * ROW_HEIGHT;
         return Math.max(1, Math.min(Math.min(430, height - 16), content));
     }
 
@@ -168,27 +165,16 @@ public final class ThemeLibraryScreen extends ScaledScreen {
 
     private void initFooter() {
         int gap = 4;
-        int third = Math.max(1, (innerWidth - gap * 2) / 3);
-        int last = innerWidth - 2 * third - 2 * gap;
-        // Row 1: through the clipboard, the quickest way to share a theme.
-        copyButton = addButton(Component.translatable("keyset.themes_copy_clipboard"),
-                innerX, transferY2, third, 20, ignored -> copySelected(), KeysetWidgets.ButtonStyle.ACTION);
-        addButton(Component.translatable("keyset.themes_paste_clipboard"),
-                innerX + third + gap, transferY2, third, 20, ignored -> pasteTheme(), KeysetWidgets.ButtonStyle.ACTION);
-        deleteButton = addButton(Component.translatable("keyset.profile_delete_short"),
-                innerX + 2 * (third + gap), transferY2, last, 20,
-                ignored -> confirmDeleteSelected(), KeysetWidgets.ButtonStyle.ACTION);
-        // Row 2: through files in the theme folder.
-        fileButton = addButton(Component.translatable("keyset.themes_export_file"),
-                innerX, transferY, third, 20, ignored -> exportFileSelected(), KeysetWidgets.ButtonStyle.ACTION);
-        addButton(Component.translatable("keyset.themes_import_folder"),
-                innerX + third + gap, transferY, third, 20, ignored -> importFolder(), KeysetWidgets.ButtonStyle.ACTION);
-        addButton(Component.translatable("keyset.themes_folder"),
-                innerX + 2 * (third + gap), transferY, last, 20, ignored -> openThemeFolder(), KeysetWidgets.ButtonStyle.ACTION);
-        copyButton.active = fileButton.active = deleteButton.active = false;
-
+        // Export is one click; import is dropping a theme file on this screen.
         int half = Math.max(1, (innerWidth - gap) / 2);
-        addButton(Component.translatable("keyset.compare_back"), innerX, footerY,
+        fileButton = addButton(Component.translatable("keyset.themes_export_file"),
+                innerX, transferY, half, 20, ignored -> exportFileSelected(), KeysetWidgets.ButtonStyle.ACTION);
+        deleteButton = addButton(Component.translatable("keyset.profile_delete_short"),
+                innerX + half + gap, transferY, innerWidth - half - gap, 20,
+                ignored -> confirmDeleteSelected(), KeysetWidgets.ButtonStyle.ACTION);
+        fileButton.active = deleteButton.active = false;
+
+        addButton(Component.translatable("keyset.done"), innerX, footerY,
                 half, 20, ignored -> onClose(), KeysetWidgets.ButtonStyle.ACTION);
         applyButton = addButton(Component.translatable("keyset.themes_apply"), innerX + half + gap,
                 footerY, innerWidth - half - gap, 20,
@@ -250,7 +236,6 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         }
         SavedTheme selected = selectedTheme();
         boolean hasSelection = selected != null;
-        if (copyButton != null) copyButton.active = hasSelection;
         if (fileButton != null) fileButton.active = hasSelection;
         if (deleteButton != null) deleteButton.active = hasSelection;
         if (deleteButton != null) {
@@ -319,94 +304,48 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         return source != null ? ThemeStore.encodeTheme(source.theme()) : KeysetClient.themeStore().exportTheme(theme.id());
     }
 
-    /** The quick path: the selected theme becomes text in the clipboard. */
-    private void copySelected() {
-        SavedTheme theme = selectedTheme();
-        if (theme == null) return;
-        try {
-            minecraft.keyboardHandler.setClipboard(themeJson(theme));
-            setStatus(Component.translatable("keyset.themes_copied_clipboard"), false);
-        } catch (IOException | RuntimeException failure) {
-            setError(failure);
-        }
-    }
-
-    /** The quick path, other side: a theme copied from anywhere is added straight from the clipboard. */
-    private void pasteTheme() {
-        try {
-            String clipboard = minecraft.keyboardHandler.getClipboard();
-            if (!looksLikeJson(clipboard)) {
-                setStatus(Component.translatable("keyset.themes_clipboard_invalid"), true);
-                return;
-            }
-            selectedId = KeysetClient.themeStore().importTheme(clipboard).id();
-            if (!reloadThemes()) return;
-            setStatus(Component.translatable("keyset.themes_import_summary", "1", "0"), false);
-        } catch (IOException | RuntimeException failure) {
-            setError(failure);
-        }
-    }
-
     private void exportFileSelected() {
         SavedTheme theme = selectedTheme();
         if (theme == null) return;
         try {
             Path directory = KeysetClient.themeTransferDirectory();
             Files.createDirectories(directory);
-            Path destination = directory.resolve("keyset-theme-" + UUID.randomUUID() + ".json");
-            writeNewExport(destination, themeJson(theme));
+            String safe = theme.name().replaceAll("[^\\p{L}\\p{N}._-]+", "_");
+            Path destination = directory.resolve("keyset-theme-" + (safe.isBlank() ? "theme" : safe) + ".json");
+            Files.writeString(destination, themeJson(theme), StandardCharsets.UTF_8);
+            openFolder(directory);
             setStatus(Component.translatable("keyset.themes_saved_file", destination.toString()), false);
         } catch (IOException | RuntimeException failure) {
             setError(failure);
         }
     }
 
-    private void importFolder() {
-        Set<String> knownIds = Set.of();
-        try {
-            Path directory = KeysetClient.themeTransferDirectory();
-            ThemeStore store = KeysetClient.themeStore();
-            knownIds = Set.copyOf(store.themes().stream().map(SavedTheme::id).collect(java.util.stream.Collectors.toSet()));
-            if (!Files.isDirectory(directory)) {
-                setStatus(Component.translatable("keyset.themes_folder_empty", directory.toString()), false);
-                return;
+    /** Theme files dropped on the screen are added at once. */
+    @Override
+    public void onFilesDrop(List<Path> paths) {
+        int imported = 0, skipped = 0;
+        ThemeStore store = KeysetClient.themeStore();
+        for (Path path : paths) {
+            if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json")) continue;
+            try {
+                selectedId = store.importFile(path).id();
+                imported++;
+            } catch (IOException | RuntimeException invalid) {
+                skipped++;
             }
-            ThemeStore.ImportResult result = store.importDirectory(directory);
-            Set<String> knownBeforeImport = knownIds;
-            SavedTheme selection = result.imported().stream().filter(theme -> !knownBeforeImport.contains(theme.id()))
-                    .reduce((first, next) -> next).orElseGet(() -> result.imported().isEmpty()
-                            ? null : result.imported().get(result.imported().size() - 1));
-            if (selection != null) selectedId = selection.id();
-            if (result.imported().isEmpty() && result.skipped() == 0) {
-                setStatus(Component.translatable("keyset.themes_folder_empty", directory.toString()), false);
-                return;
-            }
-            if (!reloadThemes()) return;
-            setStatus(Component.translatable("keyset.themes_import_summary",
-                    Integer.toString(result.imported().size()), Integer.toString(result.skipped())), result.skipped() > 0);
-        } catch (IOException | RuntimeException failure) {
-            reloadThemes();
-            Set<String> knownBeforeFailure = knownIds;
-            SavedTheme partialNewImport = themes.stream().filter(theme -> !knownBeforeFailure.contains(theme.id()))
-                    .reduce((first, next) -> next).orElse(null);
-            if (partialNewImport != null) {
-                selectedId = partialNewImport.id();
-                refreshRows();
-            }
-            setError(failure);
         }
+        if (imported + skipped == 0) return;
+        if (!reloadThemes()) return;
+        setStatus(Component.translatable("keyset.themes_import_summary", Integer.toString(imported),
+                Integer.toString(skipped)), skipped > 0);
     }
 
-    private void openThemeFolder() {
+    private static void openFolder(Path directory) {
         try {
-            Path directory = KeysetClient.themeTransferDirectory();
-            Files.createDirectories(directory);
             String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             String command = os.contains("win") ? "explorer" : os.contains("mac") ? "open" : "xdg-open";
             new ProcessBuilder(command, directory.toAbsolutePath().toString()).start();
-            setStatus(Component.translatable("keyset.transfer_folder_opened", directory.toString()), false);
-        } catch (IOException | RuntimeException failure) {
-            setError(failure);
+        } catch (IOException | RuntimeException ignored) {
         }
     }
 
@@ -422,7 +361,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
             } catch (IOException | RuntimeException failure) { setError(failure); }
             return;
         }
-        minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+        minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
             minecraft.setScreenAndShow(this);
             if (confirmed) deleteTheme(theme);
         }, Component.translatable("keyset.themes_delete_title"),
@@ -469,33 +408,6 @@ public final class ThemeLibraryScreen extends ScaledScreen {
 
     private void setError(Exception failure) {
         setStatus(KeysetClient.operationError(failure), true);
-    }
-
-    private static boolean looksLikeJson(String value) {
-        if (value == null) return false;
-        String trimmed = value.stripLeading();
-        return trimmed.startsWith("{") && trimmed.contains("\"format\"")
-                && trimmed.contains("\"keyset-theme\"");
-    }
-
-    private static void writeNewExport(Path file, String json) throws IOException {
-        boolean created = false;
-        try {
-            try (var writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                created = true;
-                writer.write(json);
-            }
-        } catch (IOException | RuntimeException failure) {
-            if (created) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
     }
 
     private Component themeTooltip(SavedTheme theme) {

@@ -19,8 +19,8 @@ public record EditorViewport(boolean singlePane, int headerHeight, int tabsY, in
         int keys = 22;
         // Short windows give the title row to the action list; the input column scrolls on its own.
         int titleSpace = height < 440 ? 28 : 0;
-        return new EditorViewport(false, 58, 60, 64, 100 - titleSpace, 128 - titleSpace, 174 - titleSpace,
-            height - 64, 25, height - 40, 108, height - 72, 332, 362,
+        return new EditorViewport(false, 40, 42, 46, 82 - titleSpace, 110 - titleSpace, 156 - titleSpace,
+            height - 64, 25, height - 40, 90, height - 72, 314, 344,
             height - 64, 24, 24, keys);
     }
 

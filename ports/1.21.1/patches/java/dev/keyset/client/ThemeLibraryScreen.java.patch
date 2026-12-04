@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/ThemeLibraryScreen.java
 +++ b/dev/keyset/client/ThemeLibraryScreen.java
-@@ -19,7 +19,7 @@
+@@ -18,7 +18,7 @@
  import java.util.Objects;
  import java.util.Set;
  import java.util.UUID;
@@ -9,7 +9,7 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -294,7 +294,7 @@
+@@ -279,7 +279,7 @@
          try {
              KeysetClient.applySavedTheme(SavedTheme.capture("preset", preset.applyTo(KeysetClient.appearance())));
              onApplied.run();
@@ -18,7 +18,7 @@
          } catch (IOException | RuntimeException failure) {
              setError(failure);
          }
-@@ -308,7 +308,7 @@
+@@ -293,7 +293,7 @@
              if (source != null) KeysetClient.applyResourceTheme(source.resourceId(), source.theme());
              else KeysetClient.applySavedTheme(theme);
              onApplied.run();
@@ -27,18 +27,18 @@
          } catch (IOException | RuntimeException failure) {
              setError(failure);
          }
-@@ -422,8 +422,8 @@
+@@ -361,8 +361,8 @@
              } catch (IOException | RuntimeException failure) { setError(failure); }
              return;
          }
--        minecraft.setScreenAndShow(new ConfirmScreen(confirmed -> {
+-        minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
 -            minecraft.setScreenAndShow(this);
-+        minecraft.setScreen(new ConfirmScreen(confirmed -> {
++        minecraft.setScreen(new KeysetConfirmScreen(confirmed -> {
 +            minecraft.setScreen(this);
              if (confirmed) deleteTheme(theme);
          }, Component.translatable("keyset.themes_delete_title"),
                  Component.translatable("keyset.themes_delete_prompt", theme.name()),
-@@ -533,7 +533,14 @@
+@@ -445,7 +445,14 @@
      }
  
      @Override
@@ -54,7 +54,7 @@
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 9, innerWidth, UiTheme.text());
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_presets_label"),
-@@ -558,7 +565,7 @@
+@@ -470,7 +477,7 @@
          KeysetWidgets.drawText(graphics, font, statusMessage != null ? statusMessage
                          : Component.translatable("keyset.themes_transfer_hint"), innerX, statusY,
                  innerWidth, statusMessage == null ? UiTheme.muted() : statusIsError ? UiTheme.red() : UiTheme.accentText());
@@ -63,7 +63,7 @@
      }
  
      @Override
-@@ -584,7 +591,7 @@
+@@ -497,7 +504,7 @@
  
      @Override
      public void onClose() {
@@ -72,7 +72,7 @@
      }
  
      private final class ThemeRowButton extends Button {
-@@ -607,7 +614,7 @@
+@@ -520,7 +527,7 @@
          }
  
          @Override
@@ -81,7 +81,7 @@
              if (theme == null) return;
              int x = getX(), y = getY(), width = getWidth(), height = getHeight();
              var palette = UiTheme.currentPalette();
-@@ -624,8 +631,8 @@
+@@ -537,8 +544,8 @@
              if (font.width(name) > nameWidth) {
                  name = font.plainSubstrByWidth(name, Math.max(1, nameWidth - font.width("…"))) + "…";
              }

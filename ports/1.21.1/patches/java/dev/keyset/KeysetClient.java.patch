@@ -1,6 +1,6 @@
 --- a/dev/keyset/KeysetClient.java
 +++ b/dev/keyset/KeysetClient.java
-@@ -25,8 +25,9 @@
+@@ -31,8 +31,9 @@
  import dev.keyset.profile.SavedTheme;
  import net.minecraft.client.KeyMapping;
  import net.minecraft.client.Minecraft;
@@ -11,7 +11,7 @@
  import org.slf4j.Logger;
  import org.slf4j.LoggerFactory;
  
-@@ -58,7 +59,7 @@
+@@ -69,7 +70,7 @@
      private static String lastGameContext;
      private static KeyMapping nextProfile;
      private static KeyMapping previousProfile;
@@ -20,7 +20,7 @@
      private static Map<String, Binding> liveBaseline = Map.of();
      private static boolean saving, refreshing;
      private static long revision;
-@@ -74,28 +75,30 @@
+@@ -85,28 +86,30 @@
  
      public static KeyMapping openMapping() {
          if (open == null) {
@@ -56,16 +56,16 @@
          }
          return generalCategory;
      }
-@@ -115,7 +118,7 @@
-         return external == null ? Component.translatable(mapping.getName()) : external.name();
+@@ -136,7 +139,7 @@
      }
+ 
  
 -    public static Component categoryLabel(KeyMapping.Category category) { return ExternalHotkeys.categoryLabel(category); }
 +    public static Component categoryLabel(String category) { return ExternalHotkeys.categoryLabel(category); }
      public static boolean multiKeyCapture(KeyMapping mapping) { return ExternalHotkeys.get(mapping) != null; }
      public static ModOrigins.Owner owner(KeyMapping mapping) {
          var external = ExternalHotkeys.get(mapping);
-@@ -864,7 +867,7 @@
+@@ -1131,7 +1134,7 @@
          ensureLoaded();
          transaction(tx -> {
              if (revision != expectedRevision) throw new SharedSettingsConflictException("Bindings changed while confirming category removal");
@@ -74,7 +74,7 @@
              if (targets.isEmpty()) return;
              tx.commit(() -> {
                  createBackup("unbind-category");
-@@ -875,9 +878,9 @@
+@@ -1142,9 +1145,9 @@
          });
      }
  
@@ -86,7 +86,7 @@
              if (!hidden) for (KeyMapping mapping : mappings()) {
                  if (mapping.getCategory().equals(category)) preferences.setModHidden(owner(mapping).id(), false);
              }
-@@ -1053,7 +1056,7 @@
+@@ -1320,7 +1323,7 @@
          if (!loaded) return;
          dev.keyset.client.KeysetSelfTest.tick();
          long now = System.nanoTime();
@@ -95,7 +95,7 @@
              watcher.acknowledge(now);
              try { refreshFromSharedSettings(); }
              catch (IOException | RuntimeException failure) {
-@@ -1064,21 +1067,21 @@
+@@ -1331,21 +1334,21 @@
          // Releasing a modifier before the primary key must not leave a chord held.
          ResourcePackThemes.tick();
          for (var entry : chords.entrySet()) {
@@ -122,7 +122,7 @@
          }
          updateContextRoute();
      }
-@@ -1089,8 +1092,8 @@
+@@ -1356,8 +1359,8 @@
          try {
              switchProfile(next.id());
              if (Minecraft.getInstance().player != null) {
@@ -133,7 +133,7 @@
              }
          } catch (IOException | RuntimeException exception) {
              LOG.warn("Cannot switch to the next profile", exception);
-@@ -1110,8 +1113,8 @@
+@@ -1377,8 +1380,8 @@
          try {
              switchProfile(profileId);
              if (Minecraft.getInstance().player != null) {
@@ -144,7 +144,7 @@
              }
          } catch (IOException | RuntimeException exception) {
              LOG.warn("Cannot apply the automatic profile for {}", context.label(), exception);
-@@ -1123,19 +1126,24 @@
+@@ -1390,19 +1393,24 @@
      }
  
      private static int currentModifiers() {
@@ -179,7 +179,7 @@
      }
  
      /** Instance matching is also used by inventory, hotbar and other GUI shortcuts. */
-@@ -1145,12 +1153,20 @@
+@@ -1412,12 +1420,20 @@
          if (chord != null) return chord.key().equals(key.getName()) && modifiersMatch(chord, modifiers) && platform.active(mapping);
          if (mapping.saveString().equals(key.getName()) && chords.entrySet().stream()
                  .anyMatch(e -> e.getValue().key().equals(key.getName()) && modifiersMatch(e.getValue(), modifiers)
@@ -201,7 +201,7 @@
      }
  
      /** Return true only when an active chord consumes this primary input. */
-@@ -1166,7 +1182,7 @@
+@@ -1433,7 +1449,7 @@
          // Always allow vanilla to release a plain binding, including when the
          // modifier was pressed after its primary key was already held.
          if (!down && !click) return false;

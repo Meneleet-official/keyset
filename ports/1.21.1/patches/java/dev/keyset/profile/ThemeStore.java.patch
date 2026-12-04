@@ -9,7 +9,7 @@
  import com.google.gson.stream.JsonReader;
  import com.google.gson.stream.JsonToken;
  
-@@ -261,7 +261,7 @@
+@@ -266,7 +266,7 @@
  
      private static JsonElement parseStrictJson(String json) throws IOException {
          try (JsonReader reader = new JsonReader(new StringReader(json))) {

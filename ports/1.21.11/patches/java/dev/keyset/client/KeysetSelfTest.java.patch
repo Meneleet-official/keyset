@@ -18,7 +18,7 @@
          if (screen == null) return;
          try {
              double x = minecraft.getWindow().getGuiScaledWidth() / 4.0, y = minecraft.getWindow().getGuiScaledHeight() / 2.0;
-@@ -269,7 +269,7 @@
+@@ -277,7 +277,7 @@
      private static Screen inner(String name) {
          try {
              // Built from the editor that is on screen, as in play: an editor that was never shown has no font yet.

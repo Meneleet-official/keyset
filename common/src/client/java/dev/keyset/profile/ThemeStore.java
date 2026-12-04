@@ -149,6 +149,11 @@ public final class ThemeStore {
         });
     }
 
+    /** Imports one theme file, returning an existing exact duplicate when present. */
+    public synchronized SavedTheme importFile(Path file) throws IOException {
+        return importTheme(readBoundedThemeFile(Objects.requireNonNull(file, "file")));
+    }
+
     /** Imports each JSON file in sorted order, returning valid themes and recording invalid files. */
     public synchronized ImportResult importDirectory(Path directory) throws IOException {
         Path source = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();

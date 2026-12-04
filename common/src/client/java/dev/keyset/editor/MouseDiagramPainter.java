@@ -20,17 +20,16 @@ public final class MouseDiagramPainter {
 
     public static void shell(Canvas canvas, MouseDiagramLayout layout, AppearancePalette palette) {
         shell(canvas, layout.body(), palette);
+        // A seam under the two primary buttons separates the click plates from the palm rest.
+        Rect body = layout.body();
+        int palmY = body.y() + body.height() * 70 / 146; // just under the click plates (see MouseDiagramLayout)
+        if (body.width() > 8 && palmY < body.bottom() - 4) {
+            canvas.fill(body.x() + 3, palmY, body.right() - 3, palmY + 1,
+                opaque(mix(shellFace(palette), shellInk(palette), .16)));
+        }
         Rect side = layout.sideBody();
         if (side.width() < 1 || side.height() < 1) return;
         shellSurface(canvas, Shape.SIDE_BODY, side, palette);
-        // A short inset seam marks the primary button at the nose without a protruding overlay.
-        int frontX = side.x() + Math.max(2, side.width() / 24);
-        int frontY = side.y() + Math.max(3, side.height() / 5);
-        int frontEnd = side.x() + Math.max(3, side.width() / 3);
-        if (frontEnd > frontX && frontY < side.bottom()) {
-            canvas.fill(frontX, frontY, frontEnd, frontY + 1,
-                opaque(mix(shellFace(palette), shellInk(palette), .30)));
-        }
         // A straight seam gives the rectangular side panel a shallow base.
         int seamColor = opaque(mix(shellFace(palette), shellInk(palette), .16));
         int seamY = side.y() + side.height() * 88 / 100;
