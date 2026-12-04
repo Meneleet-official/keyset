@@ -1,6 +1,6 @@
 --- a/dev/keyset/client/KeysetScreen.java
 +++ b/dev/keyset/client/KeysetScreen.java
-@@ -1866,7 +1866,7 @@
+@@ -1830,7 +1830,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -9,7 +9,7 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -2200,7 +2200,7 @@
+@@ -2164,7 +2164,7 @@
          } else {
              KeysetBranding.drawLogo(graphics, 12, 3, 34, 34);
              graphics.text(font, "KEYSET", 52, 10, palette.text(), false);
@@ -18,7 +18,7 @@
              PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
          }
  
-@@ -2445,18 +2445,18 @@
+@@ -2409,18 +2409,18 @@
          includeHeldModifier(key, modifiers, InputConstants.MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL);
          includeHeldModifier(key, modifiers, InputConstants.MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT);
          includeHeldModifier(key, modifiers, InputConstants.MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT);
@@ -41,7 +41,7 @@
          }
      }
  
-@@ -2720,7 +2720,7 @@
+@@ -2684,7 +2684,7 @@
          return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
              || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
              || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT

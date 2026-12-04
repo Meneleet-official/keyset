@@ -1459,8 +1459,6 @@ public final class KeysetScreen extends ScaledScreen {
         private final List<Button> compareButtons = new ArrayList<>();
         private final List<Button> autoButtons = new ArrayList<>();
         private final List<Button> exportButtons = new ArrayList<>();
-        private final List<Button> renameButtons = new ArrayList<>();
-        private final List<Button> deleteButtons = new ArrayList<>();
         private int scroll, listTop, listBottom;
         private int panelX, panelY, panelWidth, panelHeight;
         private Component pickerStatus;
@@ -1478,19 +1476,18 @@ public final class KeysetScreen extends ScaledScreen {
             compareButtons.clear();
             autoButtons.clear();
             exportButtons.clear();
-            renameButtons.clear();
-            deleteButtons.clear();
-            panelWidth = Math.max(1, Math.min(460, width - 24));
-            panelHeight = Math.max(1, Math.min(height - 24, Math.max(230, currentProfiles().size() * ROW_STEP + 130)));
-            panelX = (width - panelWidth) / 2;
-            panelY = (height - panelHeight) / 2;
+            // A drop-down: the list hangs under the profile button and the editor stays visible behind it.
+            panelWidth = Math.max(1, Math.min(Math.max(profileCycleButton.getWidth(), 200), width - 16));
+            panelX = Math.max(8, Math.min(profileCycleButton.getX(), width - panelWidth - 8));
+            panelY = profileCycleButton.getY() + profileCycleButton.getHeight() + 2;
+            panelHeight = Math.max(1, Math.min(height - panelY - 8, 62 + currentProfiles().size() * ROW_STEP));
             int inner = panelWidth - 24;
             int left = panelX + 12;
-            listTop = panelY + 62;
-            listBottom = panelY + panelHeight - 58;
+            listTop = panelY + 34;
+            listBottom = panelY + panelHeight - 28;
             int count = Math.max(1, (listBottom - listTop) / ROW_STEP);
 
-            Button scope = styled(new FlatButton(left, panelY + 34, inner, 20,
+            Button scope = styled(new FlatButton(left, panelY + 6, inner, 20,
                 Component.translatable(KeysetClient.profilesShared()
                     ? "keyset.profile_scope_shared" : "keyset.profile_scope_local"), ignored -> toggleScope()),
                 ButtonStyle.TAB, true);
@@ -1498,9 +1495,9 @@ public final class KeysetScreen extends ScaledScreen {
                 ? "keyset.profile_scope_detach_tip" : "keyset.profile_scope_attach_tip")));
             addRenderableWidget(scope);
 
-            int iconWidth = 24, gap = 4;
-            int compareWidth = Math.min(78, Math.max(60, inner / 6));
-            int rowWidth = inner - compareWidth - 4 * iconWidth - 5 * gap - 6;
+            int iconWidth = 22, gap = 4;
+            int compareWidth = 56;
+            int rowWidth = inner - compareWidth - 2 * iconWidth - 3 * gap - 6;
             for (int i = 0; i < count; i++) {
                 final int slot = i;
                 int y = listTop + i * ROW_STEP;
@@ -1518,24 +1515,8 @@ public final class KeysetScreen extends ScaledScreen {
                 exportButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
                     Component.translatable("keyset.profile_export"), ignored -> export(slot)),
                     PixelPainter.Icon.EXPORT), ButtonStyle.ICON, "keyset.profile_export_tip"));
-                x += iconWidth + gap;
-                renameButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
-                    Component.translatable("keyset.profile_rename_full"), ignored -> rename(slot)),
-                    PixelPainter.Icon.PENCIL), ButtonStyle.ICON, "keyset.profile_rename_full"));
-                x += iconWidth + gap;
-                deleteButtons.add(addIcon(icon(new FlatButton(x, y, iconWidth, 22,
-                    Component.translatable("keyset.profile_delete_short"), ignored -> delete(slot)),
-                    PixelPainter.Icon.TRASH), ButtonStyle.ICON, "keyset.profile_delete_short"));
             }
 
-            int buttonGap = 4;
-            int buttonWidth = Math.max(1, (inner - buttonGap) / 2);
-            int buttonY = panelY + panelHeight - 29;
-            addRenderableWidget(styled(new FlatButton(left, buttonY, buttonWidth, 20,
-                Component.translatable("keyset.profile_new_short"), ignored -> createNew()), ButtonStyle.ACTION, true));
-            addRenderableWidget(styled(new FlatButton(left + buttonWidth + buttonGap, buttonY,
-                inner - buttonWidth - buttonGap, 20, Component.translatable("keyset.done"), ignored -> close()),
-                ButtonStyle.PRIMARY, true));
             refresh();
         }
 
@@ -1567,7 +1548,6 @@ public final class KeysetScreen extends ScaledScreen {
                 Button row = rows.get(i);
                 row.visible = visible;
                 compareButtons.get(i).visible = autoButtons.get(i).visible = visible;
-                renameButtons.get(i).visible = deleteButtons.get(i).visible = visible;
                 exportButtons.get(i).visible = visible;
                 if (!visible) continue;
                 boolean active = Objects.equals(activeId, profile.id());
@@ -1598,7 +1578,6 @@ public final class KeysetScreen extends ScaledScreen {
                 if (context != null) auto.setTooltip(Tooltip.create(Component.translatable(
                     routed ? "keyset.auto_profile_remove_tip" : "keyset.auto_profile_set_tip", context.label())));
                 setButtonState(auto, routed ? VisualState.SELECTED : VisualState.NORMAL);
-                deleteButtons.get(i).active = profiles.size() > 1;
             }
         }
 
@@ -1654,31 +1633,6 @@ public final class KeysetScreen extends ScaledScreen {
             minecraft.setScreenAndShow(new ProfileComparisonScreen(KeysetScreen.this, source.id()));
         }
 
-        private void rename(int slot) {
-            Profile profile = profileAt(slot);
-            if (profile == null) return;
-            String id = profile.id();
-            minecraft.setScreenAndShow(new NameDialog(Component.translatable("keyset.profile_rename_title"),
-                profile.name(), name -> KeysetClient.renameProfile(id, name), ProfilePicker::new));
-        }
-
-        private void createNew() {
-            minecraft.setScreenAndShow(new NameDialog(Component.translatable("keyset.profile_new_title"), "",
-                KeysetClient::createProfile, ProfilePicker::new));
-        }
-
-        private void delete(int slot) {
-            Profile profile = profileAt(slot);
-            if (profile == null || currentProfiles().size() <= 1) return;
-            String id = profile.id();
-            minecraft.setScreenAndShow(new KeysetConfirmScreen(confirmed -> {
-                if (confirmed) runAction(() -> KeysetClient.deleteProfile(id));
-                minecraft.setScreenAndShow(new ProfilePicker());
-            }, Component.translatable("keyset.profile_delete_title"),
-                Component.translatable("keyset.profile_delete_prompt", profile.name()),
-                Component.translatable("keyset.confirm"), Component.translatable("keyset.cancel")));
-        }
-
         private void toggleAuto(int slot) {
             Profile profile = profileAt(slot);
             if (profile == null) return;
@@ -1729,30 +1683,40 @@ public final class KeysetScreen extends ScaledScreen {
             return super.keyPressed(event);
         }
 
+        /** The editor is drawn as it is, with no dimming; a click anywhere outside the list closes it. */
         @Override
         public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+            KeysetScreen.this.extractBackground(graphics, -1000, -1000, partialTick);
+        }
+
+        @Override
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            boolean inside = event.x() >= panelX && event.x() < panelX + panelWidth
+                && event.y() >= panelY && event.y() < panelY + panelHeight;
+            if (!inside) {
+                close();
+                return true;
+            }
+            return super.mouseClicked(event, doubleClick);
         }
 
         @Override
         public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
+            KeysetScreen.this.extractRenderState(graphics, -1000, -1000, partialTick);
+            // Opaque, so the editor behind never shows through the rows.
+            graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xFF000000 | UiTheme.panelLight());
+            graphics.fill(panelX, panelY, panelX + panelWidth, panelY + 1, UiTheme.border());
             graphics.fill(panelX + 12, panelY + 29, panelX + panelWidth - 12, panelY + 30, UiTheme.border());
-            graphics.text(font, Component.translatable("keyset.profile_picker_title"), panelX + 14, panelY + 13, UiTheme.text());
-            Component drop = Component.translatable("keyset.profile_drop_hint");
-            int titleWidth = font.width(Component.translatable("keyset.profile_picker_title"));
-            int dropRoom = panelWidth - 28 - titleWidth - 12;
-            int dropWidth = Math.min(font.width(drop), dropRoom);
-            if (dropWidth > 24) drawText(graphics, drop, panelX + panelWidth - 14 - dropWidth, panelY + 13, dropWidth, UiTheme.muted());
             Component status = pickerStatus;
-            if (status == null && KeysetClient.currentContext() == null) {
-                status = Component.translatable("keyset.auto_profile_requires_world");
+            if (status == null) {
+                status = Component.translatable(KeysetClient.currentContext() == null
+                    ? "keyset.auto_profile_requires_world" : "keyset.profile_drop_hint");
             }
             if (status != null && pickerStatus == null) {
-                drawText(graphics, status, panelX + 14, panelY + panelHeight - 45, panelWidth - 28, UiTheme.muted());
+                drawText(graphics, status, panelX + 14, panelY + panelHeight - 19, panelWidth - 28, UiTheme.muted());
             } else if (status != null) {
                 KeysetToast.draw(graphics, font, status, pickerStatusError ? KeysetToast.Kind.ERROR : KeysetToast.Kind.OK,
-                    0, 0, panelX + 12, panelY + panelHeight - 50, panelWidth - 24);
+                    0, 0, panelX + 12, panelY + panelHeight - 26, panelWidth - 24);
             }
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
             String activeId = activeId();
