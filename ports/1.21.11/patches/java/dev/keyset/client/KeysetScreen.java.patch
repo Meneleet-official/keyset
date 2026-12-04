@@ -18,7 +18,7 @@
                                        int thumbTop, int thumbHeight, boolean hot) {
          if (track <= 0) return;
          PixelPainter.scrollbar(graphics::fill, x, top, 3, track, thumbTop, thumbHeight, UiTheme.currentPalette(), hot);
-@@ -1684,7 +1684,7 @@
+@@ -1672,7 +1672,7 @@
              return true;
          }
  
@@ -27,7 +27,7 @@
              AppearancePalette palette = UiTheme.currentPalette();
              // A soft shadow, an opaque face with a light top edge, so the list lifts off the editor behind it.
              graphics.fill(panelX - 1, panelY + 1, panelX + panelWidth + 1, panelY + panelHeight + 3, 0x66000000);
-@@ -1696,7 +1696,7 @@
+@@ -1684,7 +1684,7 @@
              Component hint = Component.translatable("keyset.profile_drop_hint");
              drawText(graphics, hint, panelX + 14, panelY + panelHeight - 19, panelWidth - 28, palette.muted());
              for (Button widget : widgets) {
@@ -36,7 +36,7 @@
              }
              String activeId = activeId();
              for (int i = 0; i < rows.size(); i++) {
-@@ -1711,7 +1711,7 @@
+@@ -1699,7 +1699,7 @@
                  if (font.width(active) > room) {
                      active = font.plainSubstrByWidth(active, Math.max(1, room - font.width("…"))) + "…";
                  }
@@ -45,7 +45,7 @@
                      column.getY() + look.dy(), look.color(), false);
              }
          }
-@@ -1808,7 +1808,7 @@
+@@ -1796,7 +1796,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -54,7 +54,7 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -2112,23 +2112,23 @@
+@@ -2100,23 +2100,23 @@
      }
  
      @Override
@@ -88,7 +88,7 @@
          AppearancePalette palette = UiTheme.currentPalette();
          // While the profile list is open it alone reacts to the pointer; the editor behind just sits there.
          int pointerX = mouseX, pointerY = mouseY;
-@@ -2141,14 +2141,14 @@
+@@ -2129,14 +2129,14 @@
          graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 39, width, height, palette.panel());
          if (singlePane) {
              KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
@@ -107,7 +107,7 @@
              PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
          }
  
-@@ -2199,13 +2199,13 @@
+@@ -2187,13 +2187,13 @@
              : Component.translatable("keyset.bindings_for_key", inputLabel(virtualKeyFilter));
          drawText(graphics, listTitle, mainX + 12, listTitleY, mainWidth - 110, UiTheme.text());
          Component count = Component.translatable("keyset.binding_count", filteredMappings.size());
@@ -124,7 +124,7 @@
                  rowBindingButtons.get(0).getX() + 5, listTop - 16, UiTheme.muted(), false);
          }
  
-@@ -2270,7 +2270,7 @@
+@@ -2258,7 +2258,7 @@
                  // A small key: its edge as the outline and its face inside, so a dark free key is still visible.
                  graphics.fill(legendX, legendY, legendX + 8, legendY + 8, swatches.get(i).edge());
                  graphics.fill(legendX + 1, legendY + 1, legendX + 7, legendY + 7, swatches.get(i).face());
@@ -133,7 +133,7 @@
                  legendX += 12 + font.width(names[i]) + 16;
              }
          }
-@@ -2284,7 +2284,7 @@
+@@ -2272,7 +2272,7 @@
                  drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.muted());
              }
          } else {
@@ -142,7 +142,7 @@
                  sidebarX + 14, summaryY + 6, UiTheme.text(), false);
              drawText(graphics, KeysetClient.name(selectedMapping), sidebarX + 14, summaryY + 22,
                  sidebarWidth - 212, UiTheme.text());
-@@ -2325,7 +2325,7 @@
+@@ -2313,7 +2313,7 @@
                      sidebarWidth - 4, palette.muted());
              }
          }
@@ -151,7 +151,7 @@
          if (showCategories()) {
              int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
              if (visibleItems == 0) {
-@@ -2340,7 +2340,7 @@
+@@ -2328,7 +2328,7 @@
                  int countY = button.getY() + (button.getHeight() - font.lineHeight) / 2;
                  int color = button instanceof FlatButton flat && flat.visualState == VisualState.SELECTED
                      ? UiTheme.accentText() : UiTheme.muted();
@@ -160,7 +160,7 @@
              }
          }
          if (dropdown != null) dropdown.render(graphics, pointerX, pointerY, partialTick);
-@@ -2395,18 +2395,18 @@
+@@ -2383,18 +2383,18 @@
          includeHeldModifier(key, modifiers, InputConstants.MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL);
          includeHeldModifier(key, modifiers, InputConstants.MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT);
          includeHeldModifier(key, modifiers, InputConstants.MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT);
@@ -183,7 +183,7 @@
          }
      }
  
-@@ -2675,7 +2675,7 @@
+@@ -2663,7 +2663,7 @@
          return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
              || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
              || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT
@@ -192,7 +192,7 @@
      }
  
      @Override
-@@ -2786,12 +2786,12 @@
+@@ -2774,12 +2774,12 @@
          }
  
          @Override
@@ -208,7 +208,7 @@
              int panelWidth = Math.min(310, width - 20);
              int panelHeight = 102;
              int x = (width - panelWidth) / 2;
-@@ -2799,9 +2799,9 @@
+@@ -2787,9 +2787,9 @@
              drawCard(graphics, x, y, panelWidth, panelHeight);
              PixelPainter.textField(graphics::fill, x + 12, y + 31, panelWidth - 24, 24, UiTheme.currentPalette(),
                  nameBox.isFocused());
@@ -221,7 +221,7 @@
          }
      }
  
-@@ -2840,7 +2840,7 @@
+@@ -2828,7 +2828,7 @@
          }
  
          @Override
@@ -230,7 +230,7 @@
              boolean hover = isHovered() && active;
              boolean selected = visualState == VisualState.SELECTED;
              boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
-@@ -2910,7 +2910,7 @@
+@@ -2898,7 +2898,7 @@
                  if (countWidth > 0 && icon.width() + countWidth + 4 <= w) {
                      int iconX = x + (w - icon.width() - countWidth) / 2;
                      PixelPainter.icon(graphics::fill, icon, iconX, y + (h - icon.height()) / 2, color);
@@ -239,7 +239,7 @@
                          color, false);
                  } else {
                      PixelPainter.iconCentered(graphics::fill, icon, x, y, w, h, color);
-@@ -2926,7 +2926,7 @@
+@@ -2914,7 +2914,7 @@
              int textX = centered ? x + (w - font.width(label)) / 2
                  : x + (sectionTitle ? PixelPainter.SECTION_LABEL_INSET : 6);
              int textY = y + (h - font.lineHeight) / 2;

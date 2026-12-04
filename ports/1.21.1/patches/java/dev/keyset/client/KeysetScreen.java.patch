@@ -71,7 +71,7 @@
      }
  
      private void updateCompactStatus() {
-@@ -950,11 +948,11 @@
+@@ -939,11 +937,11 @@
                  case LEFT -> InputConstants.MOUSE_BUTTON_LEFT;
                  case RIGHT -> InputConstants.MOUSE_BUTTON_RIGHT;
                  case MIDDLE -> InputConstants.MOUSE_BUTTON_MIDDLE;
@@ -88,7 +88,7 @@
              };
              String label = switch (part.control()) {
                  case LEFT -> "keyset.mouse_left";
-@@ -1144,7 +1142,7 @@
+@@ -1130,7 +1128,7 @@
              String modifiers = (value.ctrl() ? "ctrl control " : "") + (value.shift() ? "shift " : "")
                  + (value.alt() ? "alt " : "") + (value.command() ? "cmd command " : "");
              var search = new ActionSearch.Document(name.getString(), mapping.getName(),
@@ -97,7 +97,7 @@
                  modName.getString(), owner.id(), bindingLabel.getString(), String.join(" ", value.keys()), modifiers);
              mappingViews.put(mapping, new MappingView(name, bindingLabel, owner.id(), search, tooltip));
              categoryCounts.merge(mapping.getCategory(), 1, Integer::sum);
-@@ -1153,7 +1151,7 @@
+@@ -1139,7 +1137,7 @@
          }
          allMappings = mappings.stream().sorted(Comparator
              .comparing((KeyMapping mapping) -> KeysetClient.categoryLabel(mapping.getCategory()).getString(), String.CASE_INSENSITIVE_ORDER)
@@ -106,7 +106,7 @@
              .thenComparing(mapping -> mappingViews.get(mapping).search().name(), String.CASE_INSENSITIVE_ORDER)).toList();
          List<KeyMapping> visibleMappings = allMappings.stream().filter(this::isMappingVisible).toList();
          conflictCount = (int) visibleMappings.stream().filter(mapping -> bindingIndex.conflicts(mapping)).count();
-@@ -1172,7 +1170,7 @@
+@@ -1158,7 +1156,7 @@
      }
  
      private boolean isMappingVisible(KeyMapping mapping) {
@@ -115,7 +115,7 @@
              && !KeysetClient.isModHidden(mappingViews.get(mapping).modId());
      }
  
-@@ -1289,7 +1287,7 @@
+@@ -1275,7 +1273,7 @@
          if (virtualKeyFilter != null) {
              return mappings.stream().map(mapping -> new ActionListEntry(mapping, mapping.getCategory(), 0)).toList();
          }
@@ -124,7 +124,7 @@
          for (KeyMapping mapping : mappings) groups.computeIfAbsent(mapping.getCategory(), ignored -> new ArrayList<>()).add(mapping);
          List<ActionListEntry> entries = new ArrayList<>(mappings.size() + groups.size());
          groups.forEach((section, sectionMappings) -> {
-@@ -1301,11 +1299,11 @@
+@@ -1287,11 +1285,11 @@
          return List.copyOf(entries);
      }
  
@@ -141,7 +141,7 @@
          return hiddenSections.contains(section);
      }
  
-@@ -1319,7 +1317,7 @@
+@@ -1305,7 +1303,7 @@
  
      private void refreshCategoryButtons() {
          searchedCategories = SidebarSearch.filter(categories, sidebarSearchQuery,
@@ -150,7 +150,7 @@
          searchedMods = SidebarSearch.filter(mods, sidebarSearchQuery,
              value -> value.name() + " " + value.id());
          int visibleCount = Math.max(1, categoryButtons.size());
-@@ -1353,12 +1351,12 @@
+@@ -1339,12 +1337,12 @@
              } else {
                  button.visible = index < searchedCategories.size();
                  if (!button.visible) continue;
@@ -165,7 +165,7 @@
                  button.setMessage(Component.literal(fitSidebarName(name, count, button.getWidth())));
              }
              button.setTooltip(Tooltip.create(Component.literal(tooltip)));
-@@ -1641,7 +1639,7 @@
+@@ -1629,7 +1627,7 @@
              Profile active = KeysetClient.profiles().active();
              if (source == null || active == null || active.id().equals(source.id())) return;
              closeDropdown();
@@ -174,7 +174,7 @@
          }
  
          private void toggleScope() {
-@@ -1664,14 +1662,14 @@
+@@ -1652,14 +1650,14 @@
          }
  
          /** Every click is taken by the list; one outside it only closes it. */
@@ -193,7 +193,7 @@
                      break;
                  }
              }
-@@ -1684,7 +1682,7 @@
+@@ -1672,7 +1670,7 @@
              return true;
          }
  
@@ -202,7 +202,7 @@
              AppearancePalette palette = UiTheme.currentPalette();
              // A soft shadow, an opaque face with a light top edge, so the list lifts off the editor behind it.
              graphics.fill(panelX - 1, panelY + 1, panelX + panelWidth + 1, panelY + panelHeight + 3, 0x66000000);
-@@ -1696,7 +1694,7 @@
+@@ -1684,7 +1682,7 @@
              Component hint = Component.translatable("keyset.profile_drop_hint");
              drawText(graphics, hint, panelX + 14, panelY + panelHeight - 19, panelWidth - 28, palette.muted());
              for (Button widget : widgets) {
@@ -211,7 +211,7 @@
              }
              String activeId = activeId();
              for (int i = 0; i < rows.size(); i++) {
-@@ -1711,7 +1709,7 @@
+@@ -1699,7 +1697,7 @@
                  if (font.width(active) > room) {
                      active = font.plainSubstrByWidth(active, Math.max(1, room - font.width("…"))) + "…";
                  }
@@ -220,7 +220,7 @@
                      column.getY() + look.dy(), look.color(), false);
              }
          }
-@@ -1808,7 +1806,7 @@
+@@ -1796,7 +1794,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -229,7 +229,7 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -1901,8 +1899,8 @@
+@@ -1889,8 +1887,8 @@
          ActionListEntry entry = entryAt(slot);
          if (entry == null || !entry.isSection()) return;
          if (isSectionHidden(entry.category())) return;
@@ -240,7 +240,7 @@
          collapseRevision++;
          if (collapsed && selectedMapping != null && selectedMapping.getCategory().equals(entry.category())) {
              clearSelection();
-@@ -1914,10 +1912,10 @@
+@@ -1902,10 +1900,10 @@
      private void setAllHidden(boolean hide) {
          boolean modsMode = modFilterMode;
          List<ModFilter> listedMods = List.copyOf(searchedMods);
@@ -253,7 +253,7 @@
          }) && hide) {
              if (modsMode && listedMods.stream().anyMatch(value -> value.id().equals(modFilter))) modFilter = null;
              if (!modsMode && listedCategories.contains(category)) category = null;
-@@ -1939,8 +1937,8 @@
+@@ -1927,8 +1925,8 @@
              }
          } else {
              if (index < 0 || index >= searchedCategories.size()) return;
@@ -264,7 +264,7 @@
              if (runAction(() -> KeysetClient.setSectionHidden(value, !hidden))) {
                  if (!hidden && value.equals(category)) category = null;
                  statusMessage = Component.translatable(hidden ? "keyset.section_restored_notice"
-@@ -1957,7 +1955,7 @@
+@@ -1945,7 +1943,7 @@
          int anchor = bindingScroll;
          boolean hidden = isSectionHidden(entry.category());
          if (runAction(() -> KeysetClient.setSectionHidden(entry.category(), !hidden))) {
@@ -273,7 +273,7 @@
              else if (entry.category().equals(category)) category = null;
              bindingScroll = clampScroll(anchor, displayEntries.size(), visibleRowCapacity());
              statusMessage = Component.translatable(hidden ? "keyset.section_restored_notice" : "keyset.visibility_hidden_notice", KeysetClient.categoryLabel(entry.category()));
-@@ -1971,9 +1969,9 @@
+@@ -1959,9 +1957,9 @@
          if (entry == null || !entry.isSection()) return;
          long revision = KeysetClient.revision();
          int count = (int) allMappings.stream().filter(mapping -> mapping.getCategory().equals(entry.category())).count();
@@ -286,7 +286,7 @@
          }, Component.translatable("keyset.section_unbind_title"), Component.translatable("keyset.section_unbind_prompt",
              KeysetClient.categoryLabel(entry.category()), count), Component.translatable("keyset.confirm"), Component.translatable("keyset.cancel")));
      }
-@@ -2026,9 +2024,9 @@
+@@ -2014,9 +2012,9 @@
      }
  
      private void confirmResetAll() {
@@ -298,7 +298,7 @@
          }, Component.translatable("keyset.reset_all_title"), Component.translatable("keyset.reset_all_prompt"),
              Component.translatable("keyset.confirm"), Component.translatable("keyset.cancel")));
      }
-@@ -2036,9 +2034,9 @@
+@@ -2024,9 +2022,9 @@
      private void confirmDeleteProfile() {
          Profile active = KeysetClient.profiles().active();
          if (active == null || currentProfiles().size() <= 1) return;
@@ -310,7 +310,7 @@
          }, Component.translatable("keyset.profile_delete_title"),
              Component.translatable("keyset.profile_delete_prompt", active.name()),
              Component.translatable("keyset.confirm"), Component.translatable("keyset.cancel")));
-@@ -2056,7 +2054,7 @@
+@@ -2044,7 +2042,7 @@
      }
  
      private void openNameDialog(Component title, String initial, NameAction action) {
@@ -319,7 +319,7 @@
      }
  
      private boolean runAction(IoAction action) {
-@@ -2112,23 +2110,25 @@
+@@ -2100,23 +2098,25 @@
      }
  
      @Override
@@ -355,7 +355,7 @@
          AppearancePalette palette = UiTheme.currentPalette();
          // While the profile list is open it alone reacts to the pointer; the editor behind just sits there.
          int pointerX = mouseX, pointerY = mouseY;
-@@ -2141,14 +2141,14 @@
+@@ -2129,14 +2129,14 @@
          graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 39, width, height, palette.panel());
          if (singlePane) {
              KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
@@ -374,7 +374,7 @@
              PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
          }
  
-@@ -2199,13 +2199,13 @@
+@@ -2187,13 +2187,13 @@
              : Component.translatable("keyset.bindings_for_key", inputLabel(virtualKeyFilter));
          drawText(graphics, listTitle, mainX + 12, listTitleY, mainWidth - 110, UiTheme.text());
          Component count = Component.translatable("keyset.binding_count", filteredMappings.size());
@@ -391,7 +391,7 @@
                  rowBindingButtons.get(0).getX() + 5, listTop - 16, UiTheme.muted(), false);
          }
  
-@@ -2270,7 +2270,7 @@
+@@ -2258,7 +2258,7 @@
                  // A small key: its edge as the outline and its face inside, so a dark free key is still visible.
                  graphics.fill(legendX, legendY, legendX + 8, legendY + 8, swatches.get(i).edge());
                  graphics.fill(legendX + 1, legendY + 1, legendX + 7, legendY + 7, swatches.get(i).face());
@@ -400,7 +400,7 @@
                  legendX += 12 + font.width(names[i]) + 16;
              }
          }
-@@ -2284,7 +2284,7 @@
+@@ -2272,7 +2272,7 @@
                  drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.muted());
              }
          } else {
@@ -409,7 +409,7 @@
                  sidebarX + 14, summaryY + 6, UiTheme.text(), false);
              drawText(graphics, KeysetClient.name(selectedMapping), sidebarX + 14, summaryY + 22,
                  sidebarWidth - 212, UiTheme.text());
-@@ -2325,7 +2325,7 @@
+@@ -2313,7 +2313,7 @@
                      sidebarWidth - 4, palette.muted());
              }
          }
@@ -418,7 +418,7 @@
          if (showCategories()) {
              int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
              if (visibleItems == 0) {
-@@ -2340,51 +2340,50 @@
+@@ -2328,51 +2328,50 @@
                  int countY = button.getY() + (button.getHeight() - font.lineHeight) / 2;
                  int color = button instanceof FlatButton flat && flat.visualState == VisualState.SELECTED
                      ? UiTheme.accentText() : UiTheme.muted();
@@ -485,7 +485,7 @@
              return true;
          }
          return handled;
-@@ -2392,21 +2391,22 @@
+@@ -2380,21 +2379,22 @@
  
      private void collectNativeInput(String key, int modifiers) {
          // Include modifiers already held when the action was clicked; new presses retain their order.
@@ -515,7 +515,7 @@
          }
      }
  
-@@ -2415,12 +2415,12 @@
+@@ -2403,12 +2403,12 @@
      }
  
      @Override
@@ -530,7 +530,7 @@
              dividerDragging = false;
              setDragging(false);
              double ratio = panels.ratioAtDivider(draggedDividerX);
-@@ -2435,26 +2435,40 @@
+@@ -2423,26 +2423,40 @@
              return true;
          }
          if (capturing && selectedMapping != null && KeysetClient.multiKeyCapture(selectedMapping)) {
@@ -580,7 +580,7 @@
      }
  
      private boolean isDividerAt(double x, double y) {
-@@ -2532,35 +2546,35 @@
+@@ -2520,35 +2534,35 @@
      }
  
      @Override
@@ -627,7 +627,7 @@
              if (searchBox != null) {
                  if (singlePane && compactPage != EditorViewport.Page.ACTIONS) {
                      compactPage = EditorViewport.Page.ACTIONS;
-@@ -2572,19 +2586,19 @@
+@@ -2560,19 +2574,19 @@
              }
              return true;
          }
@@ -654,7 +654,7 @@
      }
  
      private void undoShortcut(boolean redo) {
-@@ -2596,9 +2610,9 @@
+@@ -2584,9 +2598,9 @@
      }
  
      /** Arrow keys walk the action list, Page keys jump a screen, Enter starts changing the highlighted action. */
@@ -666,7 +666,7 @@
          int page = Math.max(1, visibleRowCapacity() - 1);
          int delta = switch (key) {
              case InputConstants.KEY_DOWN -> 1;
-@@ -2656,31 +2670,31 @@
+@@ -2644,31 +2658,31 @@
      }
  
      @Override
@@ -705,7 +705,7 @@
      }
  
      @Override
-@@ -2693,7 +2707,7 @@
+@@ -2681,7 +2695,7 @@
      public void onClose() {
          try {
              KeysetClient.save();
@@ -714,7 +714,7 @@
          } catch (IOException exception) {
              statusMessage = localizedError(exception);
              statusIsError = true;
-@@ -2769,29 +2783,31 @@
+@@ -2757,29 +2771,31 @@
          }
  
          private void returnToEditor() {
@@ -754,7 +754,7 @@
              int panelWidth = Math.min(310, width - 20);
              int panelHeight = 102;
              int x = (width - panelWidth) / 2;
-@@ -2799,9 +2815,9 @@
+@@ -2787,9 +2803,9 @@
              drawCard(graphics, x, y, panelWidth, panelHeight);
              PixelPainter.textField(graphics::fill, x + 12, y + 31, panelWidth - 24, 24, UiTheme.currentPalette(),
                  nameBox.isFocused());
@@ -767,7 +767,7 @@
          }
      }
  
-@@ -2840,7 +2856,7 @@
+@@ -2828,7 +2844,7 @@
          }
  
          @Override
@@ -776,7 +776,7 @@
              boolean hover = isHovered() && active;
              boolean selected = visualState == VisualState.SELECTED;
              boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
-@@ -2910,7 +2926,7 @@
+@@ -2898,7 +2914,7 @@
                  if (countWidth > 0 && icon.width() + countWidth + 4 <= w) {
                      int iconX = x + (w - icon.width() - countWidth) / 2;
                      PixelPainter.icon(graphics::fill, icon, iconX, y + (h - icon.height()) / 2, color);
@@ -785,7 +785,7 @@
                          color, false);
                  } else {
                      PixelPainter.iconCentered(graphics::fill, icon, x, y, w, h, color);
-@@ -2926,16 +2942,16 @@
+@@ -2914,16 +2930,16 @@
              int textX = centered ? x + (w - font.width(label)) / 2
                  : x + (sectionTitle ? PixelPainter.SECTION_LABEL_INSET : 6);
              int textY = y + (h - font.lineHeight) / 2;
