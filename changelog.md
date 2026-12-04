@@ -5,13 +5,15 @@
 - The priority profile is chosen in the style settings (Layout -> Priority profile), not in the profile list: its export is applied at once on import, or on the first launch when it ships as `modpack.json` (`"priority"`, true by default). Nothing is locked.
 - Themes: one-click export per theme and drag-and-drop import; the clipboard and folder buttons are gone.
 - The mouse diagram keeps its square keycap look; it gets a seam between the click plates and the palm rest, and the stray line in the side view is gone.
-- One-file backup: Style -> Layout -> Backup writes every profile, saved theme and the interface settings into a zip; dropping the zip on the profile list or the editor restores what is missing.
+- One-file backup: Options -> Layout -> Backup writes every profile, saved theme and the interface settings into a zip; dropping the zip on the profile list or the editor restores what is missing.
 - Status messages are small toast plates with a colored edge (a warning icon for errors) that fade out; errors stay until the next action.
 - The how-to lines ("press a key...", "changes are saved at once") are off by default and can be turned on in the style settings (Layout -> Hints); the "choose an action on the right" line is gone.
 - Actions of mods that ship no translation get a readable name ("Xaero display all sets") instead of the raw key, including in the profile comparison.
 - Confirmations (reset, delete, unbind) use a Keyset-styled dialog instead of the vanilla one.
 - Back and close buttons are consistent across windows ("Done"), and the keyboard preview shows a localized "Auto".
 - The keyboard legend now includes "Free" (no binding), which explains the darker keys.
+- The profile list is a drop-down under the profile button instead of a separate window (no flicker on opening). A globe button before it uses the active profile in the current world or server; the list keeps compare and export. Rename and delete work on the active profile from the top bar.
+- The Style button is now Options (Minecraft's own label, so it is translated everywhere); the header and the bottom row are slimmer and the editor gets the space.
 
 - A modpack can ship `config/keyset/modpack.json`: a key layout added as a profile and made active on the first launch. It is applied once per `presetVersion`; the player's profiles stay untouched and nothing is locked.
 - The pack profile is added to this installation only: the first time the preset is applied, profiles for this installation switch to "this instance only".

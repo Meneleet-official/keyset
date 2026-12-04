@@ -196,7 +196,7 @@ public final class KeysetSelfTest {
                 new ColorPickerScreen(null, Component.literal("Color"), 0x94E4D3, color -> { },
                     color -> UiAppearance.defaults()).withFocus(focus)));
         }
-        result.add(new Step("09-profiles", () -> inner("ProfilePicker")));
+        result.add(new Step("09-profiles", () -> new KeysetScreen(null), screen -> ((KeysetScreen) screen).showProfileList()));
         result.add(new Step("10-editor-again", () -> new KeysetScreen(null)));
         result.add(new Step("11-toast-ok", () -> {
             KeysetScreen screen = new KeysetScreen(null);
@@ -258,7 +258,7 @@ public final class KeysetSelfTest {
 
     private static void addScreens(List<Step> result, String prefix) {
         result.add(new Step(prefix + "editor", () -> new KeysetScreen(null)));
-        result.add(new Step(prefix + "profiles", () -> inner("ProfilePicker")));
+        result.add(new Step(prefix + "profiles", () -> new KeysetScreen(null), screen -> ((KeysetScreen) screen).showProfileList()));
         result.add(new Step(prefix + "editor-again", () -> new KeysetScreen(null)));
         result.add(new Step(prefix + "personalization", () -> new PersonalizationScreen(null)));
         result.add(new Step(prefix + "themes", () -> new ThemeLibraryScreen(new TitleScreen(), () -> { })));

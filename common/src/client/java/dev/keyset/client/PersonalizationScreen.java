@@ -69,7 +69,7 @@ public final class PersonalizationScreen extends ScaledScreen {
     private AppearancePreviewRenderer.Focus focus = AppearancePreviewRenderer.Focus.LAYOUT;
 
     public PersonalizationScreen(Screen parent) {
-        super(Component.translatable("keyset.appearance_title"));
+        super(Component.translatable("options.title"));
         this.parent = parent;
     }
 
