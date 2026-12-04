@@ -1,6 +1,7 @@
 # 1.5.0 - modpack authors, simpler transfer (in development)
 
 - The export/import screen is gone. Each profile row has an export icon that writes one file with the profile's keys only. Interface settings (hidden categories and mods, theme, colors) have their own **Export interface** button in the personalization window and their own file. Import is dropping a file on the profile list or the editor.
+- The "All" button next to the Categories/Mods tabs is gone; click the selected category or mod again to clear the filter.
 - A Minecraft `options.txt` dropped the same way becomes a profile.
 - The priority profile is chosen in the style settings (Layout -> Priority profile), not in the profile list: its export is applied at once on import, or on the first launch when it ships as `modpack.json` (`"priority"`, true by default). Nothing is locked.
 - Themes: one-click export per theme and drag-and-drop import; the clipboard and folder buttons are gone.

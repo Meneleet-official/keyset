@@ -71,7 +71,7 @@ public final class KeysetScreen extends ScaledScreen {
     private final MouseTextureCache mouseArtwork = new MouseTextureCache();
     private EditBox searchBox;
     private Button searchClearButton;
-    private Button allCategoryButton, categoryFilterButton, modFilterButton;
+    private Button categoryFilterButton, modFilterButton;
     private Button conflictsButton, unboundButton, keyboardTabButton, mouseTabButton;
     private Button profileCycleButton, newProfileButton, renameProfileButton, deleteProfileButton;
     private Button layoutButton, unbindButton, resetButton, resetAllButton, undoButton, doneButton;
@@ -314,7 +314,7 @@ public final class KeysetScreen extends ScaledScreen {
         column.addAll(categoryButtons);
         column.addAll(categoryHideButtons);
         column.addAll(java.util.Arrays.asList(keyboardTabButton, mouseTabButton, layoutButton, ctrlButton, shiftButton,
-            altButton, deselectButton, categoryFilterButton, modFilterButton, allCategoryButton, hideAllButton, showAllButton));
+            altButton, deselectButton, categoryFilterButton, modFilterButton, hideAllButton, showAllButton));
         for (Button button : column) {
             if (button == null) continue;
             if (button.getY() < top || button.getY() + button.getHeight() > bottom) button.visible = false;
@@ -444,7 +444,7 @@ public final class KeysetScreen extends ScaledScreen {
         }
         categoryButtons.forEach(button -> button.visible &= filters);
         categoryHideButtons.forEach(button -> button.visible &= filters);
-        allCategoryButton.visible = categoryFilterButton.visible = modFilterButton.visible = filters;
+        categoryFilterButton.visible = modFilterButton.visible = filters;
         for (int i = 0; i < compactTabs.size(); i++) {
             setButtonState(compactTabs.get(i), compactPage.ordinal() == i ? VisualState.SELECTED : VisualState.NORMAL);
         }
@@ -734,10 +734,7 @@ public final class KeysetScreen extends ScaledScreen {
         int left = sidebarX + 12;
         int innerWidth = Math.max(1, sidebarWidth - 24);
         int tabGap = 4;
-        int controlGap = 4;
-        int tabsWidth = Math.max(2, (innerWidth - 2 * controlGap) * 3 / 4);
-        int tabWidth = Math.max(1, (tabsWidth - tabGap) / 2);
-        int resetWidth = Math.max(1, innerWidth - tabsWidth - controlGap);
+        int tabWidth = Math.max(1, (innerWidth - tabGap) / 2);
         int filterControlY = singlePane ? viewport.categoryControlsY() : categoryCardY + 8;
         int filterControlHeight = singlePane ? viewport.controlHeight() : 22;
         categoryFilterButton = styled(addButton(Component.empty(), left, filterControlY, tabWidth, filterControlHeight,
@@ -754,14 +751,6 @@ public final class KeysetScreen extends ScaledScreen {
                 refreshRows();
                 settleLeftScroll();
             }), ButtonStyle.TAB, true);
-        allCategoryButton = styled(addButton(Component.translatable("keyset.category_all"),
-            left + tabsWidth + controlGap, filterControlY, resetWidth, filterControlHeight,
-            button -> {
-                if (modFilterMode) { modFilter = null; modScroll = 0; }
-                else { category = null; categoryScroll = 0; }
-                bindingScroll = 0;
-                refreshRows();
-            }), ButtonStyle.QUIET, true);
         int searchY = filterControlY + filterControlHeight + 2;
         int searchHeight = 18;
         // The text sits inside the same sunk field as the action search; the field is painted around this box.
@@ -1088,9 +1077,6 @@ public final class KeysetScreen extends ScaledScreen {
         modFilterButton.setTooltip(Tooltip.create(Component.translatable("keyset.filter_mods")));
         setButtonState(categoryFilterButton, modFilterMode ? VisualState.NORMAL : VisualState.SELECTED);
         setButtonState(modFilterButton, modFilterMode ? VisualState.SELECTED : VisualState.NORMAL);
-        allCategoryButton.setMessage(Component.translatable("keyset.sidebar_all"));
-        allCategoryButton.setTooltip(Tooltip.create(Component.translatable(
-            modFilterMode ? "keyset.mods_all" : "keyset.category_all")));
         Component conflictsLabel = countedLabel("keyset.conflicts_filter", conflictCount);
         Component unboundLabel = countedLabel("keyset.filter_unbound", unboundCount);
         // Chips are sized for the widest count they could show, so a changing count never moves the field.
@@ -1386,7 +1372,8 @@ public final class KeysetScreen extends ScaledScreen {
         if (modFilterMode) {
             int index = modScroll + slot;
             if (slot >= 0 && slot < categoryButtons.size() && index >= 0 && index < searchedMods.size()) {
-                modFilter = searchedMods.get(index).id();
+                String picked = searchedMods.get(index).id();
+                modFilter = picked.equals(modFilter) ? null : picked;
                 bindingScroll = 0;
                 if (singlePane) compactPage = EditorViewport.Page.ACTIONS;
                 refreshRows();
@@ -1394,7 +1381,8 @@ public final class KeysetScreen extends ScaledScreen {
         } else {
             int index = categoryScroll + slot;
             if (index >= 0 && index < searchedCategories.size()) {
-                category = searchedCategories.get(index);
+                var picked = searchedCategories.get(index);
+                category = picked.equals(category) ? null : picked;
                 bindingScroll = 0;
                 if (singlePane) compactPage = EditorViewport.Page.ACTIONS;
                 refreshRows();
@@ -2476,7 +2464,7 @@ public final class KeysetScreen extends ScaledScreen {
         if (compactTabs.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
         if (isOverSearchField(x, y) || conflictsButton.isMouseOver(x, y)
             || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.visible && sidebarSearchBox.isMouseOver(x, y))
-            || allCategoryButton.isMouseOver(x, y) || categoryFilterButton.isMouseOver(x, y)
+            || categoryFilterButton.isMouseOver(x, y)
             || modFilterButton.isMouseOver(x, y) || profileCycleButton.isMouseOver(x, y)
             || newProfileButton.isMouseOver(x, y) || renameProfileButton.isMouseOver(x, y)
             || deleteProfileButton.isMouseOver(x, y) || appearanceButton.isMouseOver(x, y)) return true;
