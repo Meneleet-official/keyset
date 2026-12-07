@@ -5,7 +5,7 @@ plugins {
 }
 allprojects {
     group = 'dev.keyset'
-    version = "1.5.0+mc${minecraft_version}"
+    version = "1.6.0+mc${minecraft_version}"
     repositories { mavenCentral() }
 }
 subprojects {

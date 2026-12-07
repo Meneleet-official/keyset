@@ -1,4 +1,8 @@
-# 1.5.0 - modpack authors, simpler transfer (in development)
+# 1.6.0 - Modrinth sandbox
+
+- Works in the Modrinth App sandbox: if the shared settings folder (`%APPDATA%\.minecraft\config\keyset`) cannot be written, Keyset keeps profiles, themes and preferences in this installation's own `config/keyset` instead of failing. `KEYSET_CONFIG_DIR` / `-Dkeyset.configDir` still point both sandboxed and normal games at one folder you allow in the launcher.
+
+# 1.5.0 - modpack authors, simpler transfer
 
 - The export/import screen is gone. Each profile row has an export icon that writes one file with the profile's keys only. Interface settings (hidden categories and mods, theme, colors) have their own **Export interface** button in the personalization window and their own file. Import is dropping a file on the profile list or the editor.
 - The "All" button next to the Categories/Mods tabs is gone; click the selected category or mod again to clear the filter.
@@ -21,7 +25,6 @@
 - The pack profile is marked "modpack" in the profile list; clicking it while active restores the pack's keys.
 - An optional `config/keyset/modpack-interface.json` ships hidden categories and mods and a theme, applied once per its `version`.
 - README has a section for modpack authors, with an example file in `docs/modpack-example`.
-- Works in the Modrinth App sandbox: if the shared settings folder (`%APPDATA%\.minecraft\config\keyset`) cannot be written, Keyset keeps profiles, themes and preferences in this installation's own `config/keyset` instead of failing. `KEYSET_CONFIG_DIR` / `-Dkeyset.configDir` still point both sandboxed and normal games at one folder you allow in the launcher.
 
 # 1.4.0 - keyboard style
 
