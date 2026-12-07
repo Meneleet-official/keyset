@@ -21,6 +21,7 @@
 - The pack profile is marked "modpack" in the profile list; clicking it while active restores the pack's keys.
 - An optional `config/keyset/modpack-interface.json` ships hidden categories and mods and a theme, applied once per its `version`.
 - README has a section for modpack authors, with an example file in `docs/modpack-example`.
+- Works in the Modrinth App sandbox: if the shared settings folder (`%APPDATA%\.minecraft\config\keyset`) cannot be written, Keyset keeps profiles, themes and preferences in this installation's own `config/keyset` instead of failing. `KEYSET_CONFIG_DIR` / `-Dkeyset.configDir` still point both sandboxed and normal games at one folder you allow in the launcher.
 
 # 1.4.0 - keyboard style
 

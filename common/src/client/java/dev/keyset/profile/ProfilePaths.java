@@ -1,5 +1,7 @@
 package dev.keyset.profile;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +40,22 @@ public final class ProfilePaths {
 
     public static Path instanceStorageModeFile(Path gameDirectory) {
         return instanceDirectory(gameDirectory).resolve("profile-storage.properties");
+    }
+
+    /** True when running inside Modrinth's sandbox, which redirects %APPDATA% and blocks the real one. */
+    public static boolean insideModrinthSandbox(Map<String, String> environment) {
+        String flag = environment.get("INSIDE_MODRINTH_SANDBOX");
+        return flag != null && !flag.isBlank();
+    }
+
+    /** Creates the directory if needed and reports whether it can be written; never throws (a sandbox may deny it). */
+    public static boolean isUsableDirectory(Path directory) {
+        try {
+            Files.createDirectories(directory);
+            return Files.isDirectory(directory) && Files.isWritable(directory);
+        } catch (IOException | RuntimeException denied) {
+            return false;
+        }
     }
 
     private static String firstNonBlank(String first, String second) {

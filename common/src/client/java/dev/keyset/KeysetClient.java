@@ -55,6 +55,7 @@ public final class KeysetClient {
     private static ClientPreferences preferences;
     private static ProfileStorageMode profileStorageMode;
     private static Path settingsFile;
+    private static Boolean sharedUsable;
     private static boolean loaded;
     private static String error = "";
     private static String modpackProfileId;
@@ -318,7 +319,23 @@ public final class KeysetClient {
     /** Whether profiles are shared between Minecraft installations. */
     public static boolean profilesShared() {
         ensureLoaded();
-        return profileStorageMode == null || profileStorageMode.isShared();
+        return sharedFolderUsable() && (profileStorageMode == null || profileStorageMode.isShared());
+    }
+
+    /**
+     * Whether the folder shared between installations can be written. A sandboxed launcher (Modrinth's) may block the
+     * real %APPDATA%; then Keyset keeps everything in this installation's own config folder instead of failing.
+     */
+    private static boolean sharedFolderUsable() {
+        if (sharedUsable == null) {
+            Path shared = ProfilePaths.sharedDirectory(System.getenv(), sharedProperties());
+            sharedUsable = ProfilePaths.isUsableDirectory(shared);
+            if (!sharedUsable) {
+                LOG.warn("Shared Keyset folder {} is not writable{}; using this installation's own config folder", shared,
+                        ProfilePaths.insideModrinthSandbox(System.getenv()) ? " (inside the Modrinth sandbox)" : "");
+            }
+        }
+        return sharedUsable;
     }
 
     /** Switches profile storage for this installation without copying edits back on reattach. */
@@ -872,12 +889,16 @@ public final class KeysetClient {
         return settingsFile;
     }
 
-    private static Path sharedSettingsDirectory() {
-        Map<String, String> properties = Map.of(
+    private static Map<String, String> sharedProperties() {
+        return Map.of(
                 "keyset.configDir", System.getProperty("keyset.configDir", ""),
                 "user.home", System.getProperty("user.home", "."),
                 "os.name", System.getProperty("os.name", ""));
-        return ProfilePaths.sharedDirectory(System.getenv(), properties);
+    }
+
+    private static Path sharedSettingsDirectory() {
+        if (!sharedFolderUsable()) return modpackDirectory();
+        return ProfilePaths.sharedDirectory(System.getenv(), sharedProperties());
     }
 
     private static Path sharedProfileFile() { return sharedSettingsDirectory().resolve("profiles.json"); }
