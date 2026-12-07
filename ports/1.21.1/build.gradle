@@ -7,7 +7,7 @@ plugins {
 apply from: '../patching.gradle'
 
 group = 'dev.keyset'
-version = '1.5.0+mc1.21.1'
+version = '1.6.0+mc1.21.1'
 
 allprojects {
     repositories {

@@ -19,7 +19,7 @@ tasks.register('prepareCommonJava', Sync) {
 }
 allprojects {
     group = 'dev.keyset'
-    version = '1.5.0+mc26.2'
+    version = '1.6.0+mc26.2'
     repositories { mavenCentral() }
 }
 subprojects {
