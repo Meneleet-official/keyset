@@ -11,8 +11,8 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     compileOnly('com.terraformersmc:modmenu:21.0.0') { transitive = false }
     // Bundle only the modules needed to expose mod translations as a resource pack.
-    include implementation('net.fabricmc.fabric-api:fabric-api-base:2.0.6+fcdff87f5d')
-    include implementation('net.fabricmc.fabric-api:fabric-resource-loader-v1:3.0.4+fcdff87f5d')
+    include implementation('net.fabricmc.fabric-api:fabric-api-base:2.1.2+59cb0b3ba2')
+    include implementation('net.fabricmc.fabric-api:fabric-resource-loader-v1:3.1.8+3a278143a2')
 }
 sourceSets.main {
     java.setSrcDirs(['src/client/java', '../common/src/client/java'])

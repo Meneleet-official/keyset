@@ -1,0 +1,55 @@
+--- a/dev/keyset/client/KeyboardStyleScreen.java
++++ b/dev/keyset/client/KeyboardStyleScreen.java
+@@ -105,7 +105,7 @@
+             ignored -> onClose(), KeysetWidgets.ButtonStyle.PRIMARY);
+         resetAllButton = addButton(Component.translatable("keyset.reset"), right - 70 - 4 - 80, top, 80, 20,
+             ignored -> resetAll(), KeysetWidgets.ButtonStyle.ACTION);
+-        resetAllButton.setVisible(tab == Tab.LABELS);
++        resetAllButton.visible = tab == Tab.LABELS;
+         resetAllButton.setTooltip(Tooltip.create(Component.translatable("keyset.legend_reset_all")));
+ 
+         int tabsY = top + 28;
+@@ -194,7 +194,7 @@
+             KeyLegendMode shared = visible ? groupMode(presentation, GROUPS.get(index)) : null;
+             for (KeyLegendMode mode : KeyLegendMode.values()) {
+                 var button = rowModes.get(slot)[mode.ordinal()];
+-                button.setVisible(visible);
++                button.visible = visible;
+                 button.setSelected(mode == shared);
+             }
+         }
+@@ -343,10 +343,7 @@
+     }
+ 
+     @Override
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
++    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
+         KeysetWidgets.drawText(graphics, font, title, left, top + 6, Math.max(1, right - left - 110),
+             error == null ? UiTheme.text() : UiTheme.red());
+@@ -382,7 +379,7 @@
+                 contentTop + 24 + 44 + 18 + 30 + 30, right - left, UiTheme.muted());
+         }
+         if (error != null) KeysetWidgets.drawText(graphics, font, error, left, bottom - 10, right - left, UiTheme.red());
+-        super.extractRenderState(graphics);
++        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+     }
+ 
+     @Override
+@@ -402,11 +399,8 @@
+         }
+ 
+         @Override
+-        protected void extractContents(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
+-            KeycapPainter.State state = new KeycapPainter.State((isHovered() || isFocused()), selected, false, false,
++        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
++            KeycapPainter.State state = new KeycapPainter.State(isHoveredOrFocused(), selected, false, false,
+                 isFocused(), false);
+             KeycapPainter.draw(graphics::fill, getX(), getY(), getWidth(), getHeight(), UiTheme.currentPalette(), state);
+             KeycapRenderer.drawKey(graphics, Minecraft.getInstance().font, input, label,

@@ -136,8 +136,12 @@ public final class ColorPickerScreen extends ScaledScreen {
 
     private void refreshPreviewVisibility() {
         boolean colors = !pickerLayout.pagedPreview() || !previewPage;
-        colorArea.visible = hueSlider.visible = hexBox.visible = colors;
-        channels.forEach(channel -> channel.visible = colors);
+        { boolean visibleNow = colors;
+            colorArea.setVisible(visibleNow);
+            hueSlider.setVisible(visibleNow);
+            hexBox.setVisible(visibleNow);
+        }
+        channels.forEach(channel -> channel.setVisible(colors));
         if (colorsTab != null) {
             colorsTab.setSelected(!previewPage);
             previewTab.setSelected(previewPage);
@@ -201,7 +205,10 @@ public final class ColorPickerScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
         KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, innerWidth, UiTheme.text());
         boolean colorsVisible = !pickerLayout.pagedPreview() || !previewPage;
@@ -236,7 +243,7 @@ public final class ColorPickerScreen extends ScaledScreen {
             KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_invalid_hex"),
                     innerX, footerY - 12, innerWidth, UiTheme.red());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void drawPreview(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int rgb) {
@@ -259,7 +266,10 @@ public final class ColorPickerScreen extends ScaledScreen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             int steps = Math.min(48, getWidth());
             for (int i = 0; i < steps; i++) {
                 double saturation = i / (double) Math.max(1, steps - 1);
@@ -323,7 +333,10 @@ public final class ColorPickerScreen extends ScaledScreen {
         protected void applyValue() { changeSelection(selection.withHue(Math.min(Math.nextDown(1.0), value)), true); }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             int trackWidth = Math.max(1, getWidth() - 8);
             int steps = Math.min(60, trackWidth);
             for (int i = 0; i < steps; i++) {
@@ -360,7 +373,10 @@ public final class ColorPickerScreen extends ScaledScreen {
         protected void applyValue() { changeSelection(selection.withChannel(shift, (int) Math.round(value * 255)), true); }
 
         @Override
-        public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             graphics.fill(getX(), getY(), getRight(), getBottom(), UiTheme.currentPalette().sink());
             graphics.text(font, label, getX() + 4, getY() + 2, UiTheme.text(), false);
             String number = Integer.toString(selection.channel(shift));

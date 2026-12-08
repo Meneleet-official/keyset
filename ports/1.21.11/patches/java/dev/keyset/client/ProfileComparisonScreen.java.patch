@@ -9,16 +9,36 @@
  import net.minecraft.client.gui.components.Tooltip;
  import net.minecraft.client.gui.screens.Screen;
  import net.minecraft.client.input.KeyEvent;
-@@ -300,19 +300,19 @@
+@@ -233,12 +233,7 @@
+             KeysetWidgets.FlatButton name = rowNameButtons.get(slot);
+             KeysetWidgets.FlatButton source = rowSourceButtons.get(slot);
+             KeysetWidgets.FlatButton target = rowTargetButtons.get(slot);
+-            { boolean visibleNow = visible;
+-                select.setVisible(visibleNow);
+-                name.setVisible(visibleNow);
+-                source.setVisible(visibleNow);
+-                target.setVisible(visibleNow);
+-            }
++            select.visible = name.visible = source.visible = target.visible = visible;
+             if (!visible) continue;
+ 
+             DiffRow row = differences.get(index);
+@@ -305,25 +300,19 @@
      }
  
      @Override
--    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
--        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+-    public void extractBackground(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
+-        super.extractBackground(graphics);
 -    }
 -
 -    @Override
--    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
 +    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 +        super.renderBackground(graphics, mouseX, mouseY, partialTick);
 +    }
@@ -36,11 +56,11 @@
          int summaryX = Math.max(150, width - 225);
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_summary",
              differences.size(), selectedActionIds.size()), summaryX, 20,
-@@ -360,7 +360,7 @@
+@@ -371,7 +360,7 @@
              KeysetWidgets.drawText(graphics, font, statusMessage, 18, height - 27,
                  Math.max(1, applyButton.getX() - 24), statusIsError ? UiTheme.red() : UiTheme.muted());
          }
--        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-        super.extractRenderState(graphics);
 +        super.render(graphics, mouseX, mouseY, partialTick);
      }
  

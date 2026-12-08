@@ -105,7 +105,7 @@ public final class KeyboardStyleScreen extends ScaledScreen {
             ignored -> onClose(), KeysetWidgets.ButtonStyle.PRIMARY);
         resetAllButton = addButton(Component.translatable("keyset.reset"), right - 70 - 4 - 80, top, 80, 20,
             ignored -> resetAll(), KeysetWidgets.ButtonStyle.ACTION);
-        resetAllButton.visible = tab == Tab.LABELS;
+        resetAllButton.setVisible(tab == Tab.LABELS);
         resetAllButton.setTooltip(Tooltip.create(Component.translatable("keyset.legend_reset_all")));
 
         int tabsY = top + 28;
@@ -194,7 +194,7 @@ public final class KeyboardStyleScreen extends ScaledScreen {
             KeyLegendMode shared = visible ? groupMode(presentation, GROUPS.get(index)) : null;
             for (KeyLegendMode mode : KeyLegendMode.values()) {
                 var button = rowModes.get(slot)[mode.ordinal()];
-                button.visible = visible;
+                button.setVisible(visible);
                 button.setSelected(mode == shared);
             }
         }
@@ -343,7 +343,10 @@ public final class KeyboardStyleScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
         KeysetWidgets.drawText(graphics, font, title, left, top + 6, Math.max(1, right - left - 110),
             error == null ? UiTheme.text() : UiTheme.red());
@@ -379,7 +382,7 @@ public final class KeyboardStyleScreen extends ScaledScreen {
                 contentTop + 24 + 44 + 18 + 30 + 30, right - left, UiTheme.muted());
         }
         if (error != null) KeysetWidgets.drawText(graphics, font, error, left, bottom - 10, right - left, UiTheme.red());
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override
@@ -399,8 +402,11 @@ public final class KeyboardStyleScreen extends ScaledScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            KeycapPainter.State state = new KeycapPainter.State(isHoveredOrFocused(), selected, false, false,
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            KeycapPainter.State state = new KeycapPainter.State((isHovered() || isFocused()), selected, false, false,
                 isFocused(), false);
             KeycapPainter.draw(graphics::fill, getX(), getY(), getWidth(), getHeight(), UiTheme.currentPalette(), state);
             KeycapRenderer.drawKey(graphics, Minecraft.getInstance().font, input, label,

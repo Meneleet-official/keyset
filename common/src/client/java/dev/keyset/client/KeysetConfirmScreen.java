@@ -71,7 +71,10 @@ public final class KeysetConfirmScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
         KeysetWidgets.drawText(graphics, font, title, panelX + 14, panelY + 13, panelWidth - 28, UiTheme.text());
         graphics.fill(panelX + 12, panelY + 29, panelX + panelWidth - 12, panelY + 30, UiTheme.border());
@@ -79,6 +82,6 @@ public final class KeysetConfirmScreen extends ScaledScreen {
             KeysetWidgets.drawText(graphics, font, Component.literal(lines.get(i)), panelX + 14,
                     panelY + 36 + i * LINE_HEIGHT, panelWidth - 28, UiTheme.muted());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 }

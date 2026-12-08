@@ -9,11 +9,14 @@
  import net.minecraft.network.chat.Component;
  
  /**
-@@ -71,7 +71,14 @@
+@@ -71,10 +71,14 @@
      }
  
      @Override
--    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
 +    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 +        // Vanilla 1.21 draws a blurred world here; the screen paints its own backdrop in render().
 +    }
@@ -25,11 +28,11 @@
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, panelX + 14, panelY + 13, panelWidth - 28, UiTheme.text());
          graphics.fill(panelX + 12, panelY + 29, panelX + panelWidth - 12, panelY + 30, UiTheme.border());
-@@ -79,7 +86,7 @@
+@@ -82,7 +86,7 @@
              KeysetWidgets.drawText(graphics, font, Component.literal(lines.get(i)), panelX + 14,
                      panelY + 36 + i * LINE_HEIGHT, panelWidth - 28, UiTheme.muted());
          }
--        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-        super.extractRenderState(graphics);
 +        super.render(graphics, mouseX, mouseY, partialTick);
      }
  }

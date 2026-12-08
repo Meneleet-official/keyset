@@ -26,7 +26,7 @@ def main():
     if len(args) != 2 or args[1] not in ('fabric', 'neoforge'):
         raise SystemExit(__doc__)
     version, loader = args
-    project = repository if version == '26.3' else repository / 'ports' / version
+    project = repository if version == '26.4' else repository / 'ports' / version
     run_dir = project / loader / 'run'
     log = run_dir / 'logs' / 'latest.log'
     if log.exists():

@@ -5,7 +5,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 versions=("$@")
-if [ "${#versions[@]}" -eq 0 ]; then versions=(26.2 1.21.11 1.21.1 1.20.1); fi
+if [ "${#versions[@]}" -eq 0 ]; then versions=(26.3 26.2 1.21.11 1.21.1 1.20.1); fi
 
 for version in "${versions[@]}"; do
     project="$root/ports/$version"

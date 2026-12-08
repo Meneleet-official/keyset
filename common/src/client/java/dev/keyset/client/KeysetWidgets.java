@@ -80,7 +80,10 @@ public final class KeysetWidgets {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             int x = getX(), y = getY(), width = getWidth(), height = getHeight();
             AppearancePalette palette = UiTheme.currentPalette();
             PixelPainter.Label look = paint(graphics::fill, palette, x, y, width, height);

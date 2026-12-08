@@ -4,13 +4,13 @@
  package dev.keyset.client;
  
 -import net.minecraft.client.gui.GuiGraphicsExtractor;
--import net.minecraft.client.renderer.RenderPipelines;
+-import net.minecraft.client.gui.GuiPipeline;
 -import net.minecraft.resources.Identifier;
 +import net.minecraft.client.gui.GuiGraphics;
 +import net.minecraft.resources.ResourceLocation;
  
  public final class KeysetBranding {
-     public static final String VERSION = "1.5.0";
+     public static final String VERSION = "1.6.0";
 -    public static final Identifier LOGO_TEXTURE = Identifier.fromNamespaceAndPath("keyset", "textures/gui/logo.png");
 -    private static final Identifier LIGHT_LOGO_TEXTURE =
 -        Identifier.fromNamespaceAndPath("keyset", "textures/gui/logo_light.png");
@@ -31,7 +31,7 @@
          // Pixel art only grows by whole steps, centred in the box the screen reserves for it.
          int scale = Math.max(1, Math.min(width / LOGO_TEXTURE_WIDTH, height / LOGO_TEXTURE_HEIGHT));
          int drawnWidth = LOGO_TEXTURE_WIDTH * scale, drawnHeight = LOGO_TEXTURE_HEIGHT * scale;
--        graphics.blit(RenderPipelines.GUI_TEXTURED, texture,
+-        graphics.blit(GuiPipeline.TEXTURED, texture,
 -            x + (width - drawnWidth) / 2, y + (height - drawnHeight) / 2, 0.0F, 0.0F,
 -            drawnWidth, drawnHeight, LOGO_TEXTURE_WIDTH, LOGO_TEXTURE_HEIGHT, LOGO_TEXTURE_WIDTH, LOGO_TEXTURE_HEIGHT);
 +        graphics.blit(texture, x + (width - drawnWidth) / 2, y + (height - drawnHeight) / 2,

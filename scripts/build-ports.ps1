@@ -1,6 +1,6 @@
 param(
-    [ValidateSet('26.2', '1.21.11', '1.21.1', '1.20.1')]
-    [string[]]$MinecraftVersions = @('26.2', '1.21.11', '1.21.1', '1.20.1')
+    [ValidateSet('26.3', '26.2', '1.21.11', '1.21.1', '1.20.1')]
+    [string[]]$MinecraftVersions = @('26.3', '26.2', '1.21.11', '1.21.1', '1.20.1')
 )
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot

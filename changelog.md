@@ -1,5 +1,6 @@
-# 1.6.0 - Modrinth sandbox
+# 1.6.0 - Modrinth sandbox, Minecraft 26.4
 
+- Minecraft 26.4 support (Fabric and NeoForge). 26.3 continues as a separate build.
 - Works in the Modrinth App sandbox: if the shared settings folder (`%APPDATA%\.minecraft\config\keyset`) cannot be written, Keyset keeps profiles, themes and preferences in this installation's own `config/keyset` instead of failing. `KEYSET_CONFIG_DIR` / `-Dkeyset.configDir` still point both sandboxed and normal games at one folder you allow in the launcher.
 
 # 1.5.0 - modpack authors, simpler transfer

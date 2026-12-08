@@ -31,16 +31,19 @@
      }
  
      public enum ButtonStyle { ACTION, PRIMARY, TAB, QUIET, ROW, BINDING, LIST, DANGER }
-@@ -80,7 +80,7 @@
+@@ -80,10 +80,7 @@
          }
  
          @Override
--        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-        protected void extractContents(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
 +        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              int x = getX(), y = getY(), width = getWidth(), height = getHeight();
              AppearancePalette palette = UiTheme.currentPalette();
              PixelPainter.Label look = paint(graphics::fill, palette, x, y, width, height);
-@@ -102,7 +102,7 @@
+@@ -105,7 +102,7 @@
                  label = font.plainSubstrByWidth(label, Math.max(1, available - font.width("…"))) + "…";
              }
              int textX = style == ButtonStyle.ROW || swatchesWidth > 0 ? x + 6 : x + (width - font.width(label)) / 2;

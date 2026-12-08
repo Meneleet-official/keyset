@@ -317,11 +317,11 @@ public final class KeysetScreen extends ScaledScreen {
             altButton, deselectButton, categoryFilterButton, modFilterButton, hideAllButton, showAllButton));
         for (Button button : column) {
             if (button == null) continue;
-            if (button.getY() < top || button.getY() + button.getHeight() > bottom) button.visible = false;
+            if (button.getY() < top || button.getY() + button.getHeight() > bottom) button.setVisible(false);
         }
         if (sidebarSearchBox != null && (sidebarSearchBox.getY() < top
             || sidebarSearchBox.getY() + sidebarSearchBox.getHeight() > bottom)) {
-            sidebarSearchBox.visible = false;
+            sidebarSearchBox.setVisible(false);
             if (sidebarSearchBox.isFocused()) sidebarSearchBox.setFocused(false);
         }
     }
@@ -411,7 +411,7 @@ public final class KeysetScreen extends ScaledScreen {
         reuseModel = true;
         try { init(); } finally { reuseModel = false; }
         EditBox typing = actionsSearch ? searchBox : sidebarSearch ? sidebarSearchBox : null;
-        if (typing != null && typing.visible) {
+        if (typing != null && typing.isVisible()) {
             setFocused(typing);
             typing.setFocused(true);
         }
@@ -427,24 +427,33 @@ public final class KeysetScreen extends ScaledScreen {
 
     private void applyCompactVisibilityBase() {
         boolean input = showInput();
-        keyboardButtonKeys.keySet().forEach(button -> button.visible = input);
-        decorativeInputButtons.forEach(button -> button.visible = input);
+        keyboardButtonKeys.keySet().forEach(button -> button.setVisible(input));
+        decorativeInputButtons.forEach(button -> button.setVisible(input));
         if (!singlePane) return;
         boolean actions = showActions(), filters = showCategories();
-        keyboardTabButton.visible = mouseTabButton.visible = input;
-        layoutButton.visible = input && !mouseMode;
-        for (Button button : List.of(ctrlButton, shiftButton, altButton, deselectButton)) button.visible &= input;
-        searchBox.visible = actions;
-        searchClearButton.visible = actions && searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH;
-        conflictsButton.visible = unboundButton.visible = actions;
-        sidebarSearchBox.visible = filters;
+        { boolean visibleNow = input;
+            keyboardTabButton.setVisible(visibleNow);
+            mouseTabButton.setVisible(visibleNow);
+        }
+        layoutButton.setVisible(input && !mouseMode);
+        for (Button button : List.of(ctrlButton, shiftButton, altButton, deselectButton)) button.setVisible(button.isVisible() && (input));
+        searchBox.setVisible(actions);
+        searchClearButton.setVisible(actions && searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH);
+        { boolean visibleNow = actions;
+            conflictsButton.setVisible(visibleNow);
+            unboundButton.setVisible(visibleNow);
+        }
+        sidebarSearchBox.setVisible(filters);
         for (List<Button> buttons : List.of(rowNameButtons, rowBindingButtons, rowUnbindButtons,
                 rowConflictButtons, rowResetButtons, rowSectionButtons, rowSectionHideButtons, rowSectionUnbindButtons, filterChipButtons)) {
-            buttons.forEach(button -> button.visible &= actions);
+            buttons.forEach(button -> button.setVisible(button.isVisible() && (actions)));
         }
-        categoryButtons.forEach(button -> button.visible &= filters);
-        categoryHideButtons.forEach(button -> button.visible &= filters);
-        categoryFilterButton.visible = modFilterButton.visible = filters;
+        categoryButtons.forEach(button -> button.setVisible(button.isVisible() && (filters)));
+        categoryHideButtons.forEach(button -> button.setVisible(button.isVisible() && (filters)));
+        { boolean visibleNow = filters;
+            categoryFilterButton.setVisible(visibleNow);
+            modFilterButton.setVisible(visibleNow);
+        }
         for (int i = 0; i < compactTabs.size(); i++) {
             setButtonState(compactTabs.get(i), compactPage.ordinal() == i ? VisualState.SELECTED : VisualState.NORMAL);
         }
@@ -520,7 +529,7 @@ public final class KeysetScreen extends ScaledScreen {
 
     private void updateCompactStatus() {
         if (compactStatusButton == null) return;
-        compactStatusButton.visible = singlePane && statusIsError && statusMessage != null;
+        compactStatusButton.setVisible(singlePane && statusIsError && statusMessage != null);
         compactStatusButton.setTooltip(statusMessage == null ? null : Tooltip.create(statusMessage));
         compactStatusButton.setTooltipDelay(java.time.Duration.ZERO);
         setButtonState(compactStatusButton, VisualState.CONFLICT);
@@ -646,7 +655,7 @@ public final class KeysetScreen extends ScaledScreen {
         for (int i = 0; i < filterChipButtons.size(); i++) {
             Button button = filterChipButtons.get(i);
             FilterChip chip = chipsByFilter[i];
-            button.visible = chip != null;
+            button.setVisible(chip != null);
             if (chip == null) continue;
             int chipWidth = Math.max(22, Math.min(maxWidth, font.width(chip.label().getString()) + 14));
             button.setX(x);
@@ -713,7 +722,12 @@ public final class KeysetScreen extends ScaledScreen {
         }
         boolean selected = selectedMapping != null && showInput();
         if (ctrlButton != null) {
-            ctrlButton.visible = shiftButton.visible = altButton.visible = deselectButton.visible = selected;
+            { boolean visibleNow = selected;
+                ctrlButton.setVisible(visibleNow);
+                shiftButton.setVisible(visibleNow);
+                altButton.setVisible(visibleNow);
+                deselectButton.setVisible(visibleNow);
+            }
             setButtonState(ctrlButton, virtualCtrl ? VisualState.SELECTED : VisualState.NORMAL);
             setButtonState(shiftButton, virtualShift ? VisualState.SELECTED : VisualState.NORMAL);
             setButtonState(altButton, virtualAlt ? VisualState.SELECTED : VisualState.NORMAL);
@@ -902,7 +916,7 @@ public final class KeysetScreen extends ScaledScreen {
         else initKeyboardButtons();
         setButtonState(keyboardTabButton, mouseMode ? VisualState.NORMAL : VisualState.SELECTED);
         setButtonState(mouseTabButton, mouseMode ? VisualState.SELECTED : VisualState.NORMAL);
-        layoutButton.visible = !mouseMode;
+        layoutButton.setVisible(!mouseMode);
     }
 
     private void initKeyboardButtons() {
@@ -1060,11 +1074,11 @@ public final class KeysetScreen extends ScaledScreen {
         searchBox.setX(searchFieldX + 4);
         searchBox.setWidth(Math.max(1, searchFieldWidth - 4 - (showClear ? 24 : 4)));
         searchClearButton.setX(searchFieldX + searchFieldWidth - 21);
-        searchClearButton.visible = showClear && showActions();
+        searchClearButton.setVisible(showClear && showActions());
     }
 
     private boolean isOverSearchField(double x, double y) {
-        return searchBox.visible && x >= searchFieldX && x < searchFieldX + searchFieldWidth
+        return searchBox.isVisible() && x >= searchFieldX && x < searchFieldX + searchFieldWidth
             && y >= searchFieldY && y < searchFieldY + searchFieldHeight;
     }
 
@@ -1220,14 +1234,17 @@ public final class KeysetScreen extends ScaledScreen {
             Button conflict = rowConflictButtons.get(slot);
             Button section = rowSectionButtons.get(slot);
             boolean sectionRow = entry != null && entry.isSection();
-            section.visible = sectionRow;
-            rowSectionHideButtons.get(slot).visible = sectionRow;
-            rowSectionUnbindButtons.get(slot).visible = sectionRow;
-            name.visible = binding.visible = mapping != null;
+            section.setVisible(sectionRow);
+            rowSectionHideButtons.get(slot).setVisible(sectionRow);
+            rowSectionUnbindButtons.get(slot).setVisible(sectionRow);
+            { boolean visibleNow = mapping != null;
+                name.setVisible(visibleNow);
+                binding.setVisible(visibleNow);
+            }
             boolean unbound = mapping != null && bindingIndex.binding(mapping).keys().isEmpty();
-            clear.visible = mapping != null && !unbound;
-            rowResetButtons.get(slot).visible = rowResetFits && changedMappings.contains(mapping);
-            conflict.visible = mapping != null && bindingIndex.conflicts(mapping);
+            clear.setVisible(mapping != null && !unbound);
+            rowResetButtons.get(slot).setVisible(rowResetFits && changedMappings.contains(mapping));
+            conflict.setVisible(mapping != null && bindingIndex.conflicts(mapping));
             if (sectionRow) {
                 Component sectionName = KeysetClient.categoryLabel(entry.category());
                 boolean hidden = isSectionHidden(entry.category());
@@ -1257,7 +1274,7 @@ public final class KeysetScreen extends ScaledScreen {
             ((FlatButton) binding).freeKey = unbound;
             setButtonState(binding, selectedMapping == mapping ? VisualState.SELECTED
                 : bindingIndex.conflicts(mapping) ? VisualState.CONFLICT : VisualState.NORMAL);
-            if (conflict.visible) {
+            if (conflict.isVisible()) {
                 List<KeyMapping> conflictingMappings = KeysetClient.conflictsFor(mapping, bindingIndex.binding(mapping));
                 String names = conflictingMappings.stream().map(value -> KeysetClient.name(value).getString())
                     .collect(java.util.stream.Collectors.joining(", "));
@@ -1320,7 +1337,7 @@ public final class KeysetScreen extends ScaledScreen {
             Button hideButton = categoryHideButtons.get(slot);
             hideButton.setX(sidebarX + sidebarWidth - 32);
             hideButton.setY(categoryListTop + slot * 20);
-            hideButton.visible = false;
+            hideButton.setVisible(false);
             boolean itemHidden;
             int scroll = modFilterMode ? modScroll : categoryScroll;
             int index = scroll + slot;
@@ -1328,8 +1345,8 @@ public final class KeysetScreen extends ScaledScreen {
             boolean selected;
             String tooltip;
             if (modFilterMode) {
-                button.visible = index < searchedMods.size();
-                if (!button.visible) continue;
+                button.setVisible(index < searchedMods.size());
+                if (!button.isVisible()) continue;
                 ModFilter value = searchedMods.get(index);
                 count = value.count();
                 selected = value.id().equals(modFilter);
@@ -1337,8 +1354,8 @@ public final class KeysetScreen extends ScaledScreen {
                 itemHidden = KeysetClient.isModHidden(value.id());
                 button.setMessage(Component.literal(fitSidebarName(value.name(), count, button.getWidth())));
             } else {
-                button.visible = index < searchedCategories.size();
-                if (!button.visible) continue;
+                button.setVisible(index < searchedCategories.size());
+                if (!button.isVisible()) continue;
                 KeyMapping.Category value = searchedCategories.get(index);
                 String name = KeysetClient.categoryLabel(value).getString();
                 count = categoryCounts.getOrDefault(value, 0);
@@ -1349,7 +1366,7 @@ public final class KeysetScreen extends ScaledScreen {
             }
             button.setTooltip(Tooltip.create(Component.literal(tooltip)));
             if (button instanceof FlatButton flat) flat.inactiveSection = itemHidden;
-            hideButton.visible = true;
+            hideButton.setVisible(true);
             hideButton.setMessage(Component.literal(itemHidden ? "+" : "-"));
             ((FlatButton) hideButton).icon = itemHidden ? PixelPainter.Icon.PLUS : PixelPainter.Icon.MINUS;
             hideButton.setTooltip(Tooltip.create(Component.translatable(itemHidden
@@ -1573,9 +1590,9 @@ public final class KeysetScreen extends ScaledScreen {
                 Profile profile = profileAt(i);
                 boolean visible = profile != null && listTop + i * ROW_STEP + 22 <= listBottom;
                 Button row = rows.get(i);
-                row.visible = visible;
-                exportButtons.get(i).visible = visible;
-                compareButtons.get(i).visible = visible;
+                row.setVisible(visible);
+                exportButtons.get(i).setVisible(visible);
+                compareButtons.get(i).setVisible(visible);
                 if (!visible) continue;
                 boolean active = Objects.equals(activeId, profile.id());
                 int nameWidth = Math.max(1, row.getWidth() - 12);
@@ -1596,7 +1613,7 @@ public final class KeysetScreen extends ScaledScreen {
                 row.setMessage(Component.literal(name));
                 setButtonState(row, active ? VisualState.SELECTED : VisualState.NORMAL);
                 // The active row has no Compare button; a key held down is painted in its place.
-                compareButtons.get(i).visible = !active && activeId != null;
+                compareButtons.get(i).setVisible(!active && activeId != null);
             }
         }
 
@@ -1658,7 +1675,7 @@ public final class KeysetScreen extends ScaledScreen {
                 return true;
             }
             for (Button widget : widgets) {
-                if (widget.visible && widget.active && widget.isMouseOver(event.x(), event.y())) {
+                if (widget.isVisible() && widget.active && widget.isMouseOver(event.x(), event.y())) {
                     widget.mouseClicked(event, doubleClick);
                     break;
                 }
@@ -1684,13 +1701,13 @@ public final class KeysetScreen extends ScaledScreen {
             Component hint = Component.translatable("keyset.profile_drop_hint");
             drawText(graphics, hint, panelX + 14, panelY + panelHeight - 19, panelWidth - 28, palette.muted());
             for (Button widget : widgets) {
-                if (widget.visible) widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                if (widget.isVisible()) widget.extractRenderState(graphics);
             }
             String activeId = activeId();
             for (int i = 0; i < rows.size(); i++) {
                 Profile profile = profileAt(i);
                 Button row = rows.get(i);
-                if (!row.visible || profile == null || !Objects.equals(activeId, profile.id())) continue;
+                if (!row.isVisible() || profile == null || !Objects.equals(activeId, profile.id())) continue;
                 String active = Component.translatable("keyset.profile_active_badge").getString();
                 Button column = compareButtons.get(i);
                 var look = PixelPainter.button(graphics::fill, column.getX(), column.getY(), column.getWidth(),
@@ -2100,8 +2117,11 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractBackground(graphics);
     }
 
     private void drawText(GuiGraphicsExtractor graphics, Component text, int x, int y, int maxWidth, int color) {
@@ -2116,7 +2136,10 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         AppearancePalette palette = UiTheme.currentPalette();
         // While the profile list is open it alone reacts to the pointer; the editor behind just sits there.
         int pointerX = mouseX, pointerY = mouseY;
@@ -2136,7 +2159,7 @@ public final class KeysetScreen extends ScaledScreen {
         } else {
             KeysetBranding.drawLogo(graphics, 12, 3, 34, 34);
             graphics.text(font, "KEYSET", 52, 10, palette.text(), false);
-            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 21, palette.muted(), false);
+            graphics.text(font, KeysetBranding.VERSION + "+mc26.4", 52, 21, palette.muted(), false);
             PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
         }
 
@@ -2164,7 +2187,7 @@ public final class KeysetScreen extends ScaledScreen {
             int lineEnd = maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12;
             graphics.fill(sidebarX + 12, categoryCardY, lineEnd, categoryCardY + 1, UiTheme.border());
         }
-        if (showCategories() && sidebarSearchBox != null && sidebarSearchBox.visible) {
+        if (showCategories() && sidebarSearchBox != null && sidebarSearchBox.isVisible()) {
             PixelPainter.textField(graphics::fill, sidebarSearchBox.getX() - 4, sidebarSearchBox.getY() - 5,
                 sidebarSearchBox.getWidth() + 8, 18, palette, sidebarSearchBox.isFocused());
         }
@@ -2313,7 +2336,7 @@ public final class KeysetScreen extends ScaledScreen {
                     sidebarWidth - 4, palette.muted());
             }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
         if (showCategories()) {
             int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
             if (visibleItems == 0) {
@@ -2322,7 +2345,7 @@ public final class KeysetScreen extends ScaledScreen {
             }
             for (Map.Entry<Button, Integer> entry : sidebarButtonCounts.entrySet()) {
                 Button button = entry.getKey();
-                if (!button.visible) continue;
+                if (!button.isVisible()) continue;
                 String count = Integer.toString(entry.getValue());
                 int countX = button.getX() + button.getWidth() - 6 - font.width(count);
                 int countY = button.getY() + (button.getHeight() - font.lineHeight) / 2;
@@ -2461,19 +2484,19 @@ public final class KeysetScreen extends ScaledScreen {
     }
 
     private boolean isNavigationAt(double x, double y) {
-        if (compactTabs.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
+        if (compactTabs.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
         if (isOverSearchField(x, y) || conflictsButton.isMouseOver(x, y)
-            || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.visible && sidebarSearchBox.isMouseOver(x, y))
+            || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.isVisible() && sidebarSearchBox.isMouseOver(x, y))
             || categoryFilterButton.isMouseOver(x, y)
             || modFilterButton.isMouseOver(x, y) || profileCycleButton.isMouseOver(x, y)
             || newProfileButton.isMouseOver(x, y) || renameProfileButton.isMouseOver(x, y)
             || deleteProfileButton.isMouseOver(x, y) || appearanceButton.isMouseOver(x, y)) return true;
-        if (categoryHideButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        if (rowSectionButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        if (rowSectionHideButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        if (rowConflictButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        if (filterChipButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
-        return categoryButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y));
+        if (categoryHideButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+        if (rowSectionButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+        if (rowSectionHideButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+        if (rowConflictButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+        if (filterChipButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+        return categoryButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y));
     }
 
     @Override
@@ -2774,12 +2797,18 @@ public final class KeysetScreen extends ScaledScreen {
         }
 
         @Override
-        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        public void extractBackground(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
+            super.extractBackground(graphics);
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             int panelWidth = Math.min(310, width - 20);
             int panelHeight = 102;
             int x = (width - panelWidth) / 2;
@@ -2789,7 +2818,7 @@ public final class KeysetScreen extends ScaledScreen {
                 nameBox.isFocused());
             graphics.text(font, dialogTitle, x + 13, y + 12, UiTheme.text());
             if (error != null) graphics.text(font, error, x + 13, y + 87, UiTheme.red());
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractRenderState(graphics);
         }
     }
 
@@ -2828,7 +2857,10 @@ public final class KeysetScreen extends ScaledScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             boolean hover = isHovered() && active;
             boolean selected = visualState == VisualState.SELECTED;
             boolean conflict = visualState == VisualState.CONFLICT || inputConflict;

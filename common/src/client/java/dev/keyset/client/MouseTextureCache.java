@@ -1,6 +1,7 @@
 package dev.keyset.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.keyset.editor.MouseArtworkCache;
 import dev.keyset.editor.MouseArtworkCache.Layer;
 import dev.keyset.editor.MouseArtworkRaster;
@@ -16,8 +17,9 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 /** Six bounded artwork layers owned by one screen, uploaded only when their pixels change. */
@@ -68,7 +70,7 @@ public final class MouseTextureCache implements AutoCloseable {
         slot.update(image);
         graphics.pose().pushMatrix();
         graphics.pose().scale(1f / SAMPLES, 1f / SAMPLES);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, slot.location, x * SAMPLES, y * SAMPLES, 0f, 0f,
+        graphics.blit(GuiPipeline.TEXTURED, slot.location, x * SAMPLES, y * SAMPLES, 0f, 0f,
             image.width(), image.height(), image.width(), image.height());
         graphics.pose().popMatrix();
     }
@@ -90,32 +92,38 @@ public final class MouseTextureCache implements AutoCloseable {
 
     private static final class TextureSlot implements AutoCloseable {
         private final Identifier location;
-        private DynamicTexture texture;
+        private TextureResources resources;
+        private int width, height;
         private Image uploaded;
 
         private TextureSlot(Identifier location) { this.location = location; }
 
         private void update(Image image) {
             if (uploaded == image) return;
-            if (texture == null || texture.getPixels().getWidth() != image.width()
-                    || texture.getPixels().getHeight() != image.height()) {
-                NativeImage pixels = new NativeImage(image.width(), image.height(), false);
-                DynamicTexture replacement = null;
-                try {
-                    copyPixels(image, pixels);
-                    replacement = new DynamicTexture(() -> location.toString(), pixels);
-                    Minecraft.getInstance().getTextureManager().register(location, replacement);
-                    texture = replacement;
-                } catch (RuntimeException | Error failure) {
-                    if (replacement != null) replacement.close();
-                    else pixels.close();
-                    throw failure;
+            NativeImage pixels = new NativeImage(image.width(), image.height(), false);
+            try {
+                copyPixels(image, pixels);
+                if (resources == null || width != image.width() || height != image.height()) {
+                    TextureResources replacement = TextureResources.from2dImage(location::toString, pixels);
+                    discard();
+                    Minecraft.getInstance().getTextureManager().registerProvider(location, new ExternalTextureProvider(replacement));
+                    resources = replacement;
+                    width = image.width();
+                    height = image.height();
+                } else {
+                    pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), resources.texture());
                 }
-            } else {
-                copyPixels(image, texture.getPixels());
-                texture.upload();
+            } finally {
+                pixels.close();
             }
             uploaded = image;
+        }
+
+        private void discard() {
+            if (resources == null) return;
+            Minecraft.getInstance().getTextureManager().release(location);
+            resources.close();
+            resources = null;
         }
 
         private static void copyPixels(Image source, NativeImage destination) {
@@ -126,8 +134,7 @@ public final class MouseTextureCache implements AutoCloseable {
 
         @Override
         public void close() {
-            if (texture != null) Minecraft.getInstance().getTextureManager().release(location);
-            texture = null;
+            discard();
             uploaded = null;
         }
     }

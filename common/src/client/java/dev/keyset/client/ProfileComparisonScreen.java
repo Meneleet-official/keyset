@@ -233,7 +233,12 @@ public final class ProfileComparisonScreen extends ScaledScreen {
             KeysetWidgets.FlatButton name = rowNameButtons.get(slot);
             KeysetWidgets.FlatButton source = rowSourceButtons.get(slot);
             KeysetWidgets.FlatButton target = rowTargetButtons.get(slot);
-            select.visible = name.visible = source.visible = target.visible = visible;
+            { boolean visibleNow = visible;
+                select.setVisible(visibleNow);
+                name.setVisible(visibleNow);
+                source.setVisible(visibleNow);
+                target.setVisible(visibleNow);
+            }
             if (!visible) continue;
 
             DiffRow row = differences.get(index);
@@ -300,12 +305,18 @@ public final class ProfileComparisonScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
+        super.extractBackground(graphics);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         if (refreshModelIfChanged()) init();
 
         // Header and footer bands, so no text or ghost button sits on the bare world.
@@ -360,7 +371,7 @@ public final class ProfileComparisonScreen extends ScaledScreen {
             KeysetWidgets.drawText(graphics, font, statusMessage, 18, height - 27,
                 Math.max(1, applyButton.getX() - 24), statusIsError ? UiTheme.red() : UiTheme.muted());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override

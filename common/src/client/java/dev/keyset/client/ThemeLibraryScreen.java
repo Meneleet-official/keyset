@@ -218,8 +218,8 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         for (int slot = 0; slot < rowButtons.size(); slot++) {
             int index = scroll + slot;
             ThemeRowButton button = rowButtons.get(slot);
-            button.visible = index < themes.size();
-            if (!button.visible) {
+            button.setVisible(index < themes.size());
+            if (!button.isVisible()) {
                 button.setTheme(null);
                 if (button.isFocused()) {
                     button.setFocused(false);
@@ -445,7 +445,10 @@ public final class ThemeLibraryScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
         KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 9, innerWidth, UiTheme.text());
         KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.appearance_presets_label"),
@@ -470,7 +473,7 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         KeysetWidgets.drawText(graphics, font, statusMessage != null ? statusMessage
                         : Component.translatable("keyset.themes_transfer_hint"), innerX, statusY,
                 innerWidth, statusMessage == null ? UiTheme.muted() : statusIsError ? UiTheme.red() : UiTheme.accentText());
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override
@@ -520,7 +523,10 @@ public final class ThemeLibraryScreen extends ScaledScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             if (theme == null) return;
             int x = getX(), y = getY(), width = getWidth(), height = getHeight();
             var palette = UiTheme.currentPalette();

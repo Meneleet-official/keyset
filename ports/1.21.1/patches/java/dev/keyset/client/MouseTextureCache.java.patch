@@ -1,19 +1,29 @@
 --- a/dev/keyset/client/MouseTextureCache.java
 +++ b/dev/keyset/client/MouseTextureCache.java
-@@ -15,10 +15,9 @@
+@@ -1,7 +1,6 @@
+ package dev.keyset.client;
+ 
+ import com.mojang.blaze3d.platform.NativeImage;
+-import com.mojang.blaze3d.systems.RenderSystem;
+ import dev.keyset.editor.MouseArtworkCache;
+ import dev.keyset.editor.MouseArtworkCache.Layer;
+ import dev.keyset.editor.MouseArtworkRaster;
+@@ -16,11 +15,9 @@
  import java.util.List;
  import java.util.concurrent.atomic.AtomicLong;
  import net.minecraft.client.Minecraft;
 -import net.minecraft.client.gui.GuiGraphicsExtractor;
--import net.minecraft.client.renderer.RenderPipelines;
-+import net.minecraft.client.gui.GuiGraphics;
- import net.minecraft.client.renderer.texture.DynamicTexture;
+-import net.minecraft.client.gui.GuiPipeline;
+-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+-import net.minecraft.client.renderer.texture.TextureResources;
 -import net.minecraft.resources.Identifier;
++import net.minecraft.client.gui.GuiGraphics;
++import net.minecraft.client.renderer.texture.DynamicTexture;
 +import net.minecraft.resources.ResourceLocation;
  
  /** Six bounded artwork layers owned by one screen, uploaded only when their pixels change. */
  public final class MouseTextureCache implements AutoCloseable {
-@@ -28,7 +27,7 @@
+@@ -30,7 +27,7 @@
      private final MouseArtworkCache artwork = new MouseArtworkCache();
      private final EnumMap<Layer, TextureSlot> textures = new EnumMap<>(Layer.class);
  
@@ -22,7 +32,7 @@
          Rect body = layout.body(), side = layout.sideBody();
          boolean hasSide = side.width() > 0 && side.height() > 0;
          int x = hasSide ? Math.min(body.x(), side.x()) : body.x();
-@@ -45,7 +44,7 @@
+@@ -47,7 +44,7 @@
          draw(graphics, Layer.SHELL, image, x, y);
      }
  
@@ -31,7 +41,7 @@
          Layer layer = switch (control) {
              case LEFT -> Layer.LEFT;
              case RIGHT -> Layer.RIGHT;
-@@ -62,15 +61,12 @@
+@@ -64,15 +61,12 @@
          draw(graphics, layer, image, bounds.x(), bounds.y());
      }
  
@@ -43,20 +53,22 @@
          slot.update(image);
 -        graphics.pose().pushMatrix();
 -        graphics.pose().scale(1f / SAMPLES, 1f / SAMPLES);
--        graphics.blit(RenderPipelines.GUI_TEXTURED, slot.location, x * SAMPLES, y * SAMPLES, 0f, 0f,
+-        graphics.blit(GuiPipeline.TEXTURED, slot.location, x * SAMPLES, y * SAMPLES, 0f, 0f,
 +        graphics.blit(slot.location, x * SAMPLES, y * SAMPLES, 0f, 0f,
              image.width(), image.height(), image.width(), image.height());
 -        graphics.pose().popMatrix();
      }
  
      private static Rect local(Rect rect, int originX, int originY) {
-@@ -89,11 +85,11 @@
+@@ -91,50 +85,49 @@
      private record ButtonKey(int width, int height, AppearancePalette.KeyColors colors, int text, int mouseBody, State state) {}
  
      private static final class TextureSlot implements AutoCloseable {
 -        private final Identifier location;
+-        private TextureResources resources;
+-        private int width, height;
 +        private final ResourceLocation location;
-         private DynamicTexture texture;
++        private DynamicTexture texture;
          private Image uploaded;
  
 -        private TextureSlot(Identifier location) { this.location = location; }
@@ -64,17 +76,48 @@
  
          private void update(Image image) {
              if (uploaded == image) return;
-@@ -103,7 +99,7 @@
-                 DynamicTexture replacement = null;
-                 try {
-                     copyPixels(image, pixels);
--                    replacement = new DynamicTexture(() -> location.toString(), pixels);
+-            NativeImage pixels = new NativeImage(image.width(), image.height(), false);
+-            try {
+-                copyPixels(image, pixels);
+-                if (resources == null || width != image.width() || height != image.height()) {
+-                    TextureResources replacement = TextureResources.from2dImage(location::toString, pixels);
+-                    discard();
+-                    Minecraft.getInstance().getTextureManager().registerProvider(location, new ExternalTextureProvider(replacement));
+-                    resources = replacement;
+-                    width = image.width();
+-                    height = image.height();
+-                } else {
+-                    pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), resources.texture());
++            if (texture == null || texture.getPixels().getWidth() != image.width()
++                    || texture.getPixels().getHeight() != image.height()) {
++                NativeImage pixels = new NativeImage(image.width(), image.height(), false);
++                DynamicTexture replacement = null;
++                try {
++                    copyPixels(image, pixels);
 +                    replacement = new DynamicTexture(pixels);
-                     Minecraft.getInstance().getTextureManager().register(location, replacement);
-                     texture = replacement;
-                 } catch (RuntimeException | Error failure) {
-@@ -120,7 +116,11 @@
++                    Minecraft.getInstance().getTextureManager().register(location, replacement);
++                    texture = replacement;
++                } catch (RuntimeException | Error failure) {
++                    if (replacement != null) replacement.close();
++                    else pixels.close();
++                    throw failure;
+                 }
+-            } finally {
+-                pixels.close();
++            } else {
++                copyPixels(image, texture.getPixels());
++                texture.upload();
+             }
+             uploaded = image;
+         }
  
+-        private void discard() {
+-            if (resources == null) return;
+-            Minecraft.getInstance().getTextureManager().release(location);
+-            resources.close();
+-            resources = null;
+-        }
+-
          private static void copyPixels(Image source, NativeImage destination) {
              for (int y = 0; y < source.height(); y++) {
 -                for (int x = 0; x < source.width(); x++) destination.setPixel(x, y, source.pixel(x, y));
@@ -86,3 +129,11 @@
              }
          }
  
+         @Override
+         public void close() {
+-            discard();
++            if (texture != null) Minecraft.getInstance().getTextureManager().release(location);
++            texture = null;
+             uploaded = null;
+         }
+     }

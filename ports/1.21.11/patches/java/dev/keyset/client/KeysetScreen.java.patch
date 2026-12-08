@@ -9,7 +9,19 @@
  import net.minecraft.client.gui.Font;
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
-@@ -327,7 +327,7 @@
+@@ -317,17 +317,17 @@
+             altButton, deselectButton, categoryFilterButton, modFilterButton, hideAllButton, showAllButton));
+         for (Button button : column) {
+             if (button == null) continue;
+-            if (button.getY() < top || button.getY() + button.getHeight() > bottom) button.setVisible(false);
++            if (button.getY() < top || button.getY() + button.getHeight() > bottom) button.visible = false;
+         }
+         if (sidebarSearchBox != null && (sidebarSearchBox.getY() < top
+             || sidebarSearchBox.getY() + sidebarSearchBox.getHeight() > bottom)) {
+-            sidebarSearchBox.setVisible(false);
++            sidebarSearchBox.visible = false;
+             if (sidebarSearchBox.isFocused()) sidebarSearchBox.setFocused(false);
+         }
      }
  
      /** Scrollbar of the action list and the input column: a dark path with a flat thumb that lights up on hover. */
@@ -18,7 +30,224 @@
                                        int thumbTop, int thumbHeight, boolean hot) {
          if (track <= 0) return;
          PixelPainter.scrollbar(graphics::fill, x, top, 3, track, thumbTop, thumbHeight, UiTheme.currentPalette(), hot);
-@@ -1672,7 +1672,7 @@
+@@ -411,7 +411,7 @@
+         reuseModel = true;
+         try { init(); } finally { reuseModel = false; }
+         EditBox typing = actionsSearch ? searchBox : sidebarSearch ? sidebarSearchBox : null;
+-        if (typing != null && typing.isVisible()) {
++        if (typing != null && typing.visible) {
+             setFocused(typing);
+             typing.setFocused(true);
+         }
+@@ -427,33 +427,24 @@
+ 
+     private void applyCompactVisibilityBase() {
+         boolean input = showInput();
+-        keyboardButtonKeys.keySet().forEach(button -> button.setVisible(input));
+-        decorativeInputButtons.forEach(button -> button.setVisible(input));
++        keyboardButtonKeys.keySet().forEach(button -> button.visible = input);
++        decorativeInputButtons.forEach(button -> button.visible = input);
+         if (!singlePane) return;
+         boolean actions = showActions(), filters = showCategories();
+-        { boolean visibleNow = input;
+-            keyboardTabButton.setVisible(visibleNow);
+-            mouseTabButton.setVisible(visibleNow);
+-        }
+-        layoutButton.setVisible(input && !mouseMode);
+-        for (Button button : List.of(ctrlButton, shiftButton, altButton, deselectButton)) button.setVisible(button.isVisible() && (input));
+-        searchBox.setVisible(actions);
+-        searchClearButton.setVisible(actions && searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH);
+-        { boolean visibleNow = actions;
+-            conflictsButton.setVisible(visibleNow);
+-            unboundButton.setVisible(visibleNow);
+-        }
+-        sidebarSearchBox.setVisible(filters);
++        keyboardTabButton.visible = mouseTabButton.visible = input;
++        layoutButton.visible = input && !mouseMode;
++        for (Button button : List.of(ctrlButton, shiftButton, altButton, deselectButton)) button.visible &= input;
++        searchBox.visible = actions;
++        searchClearButton.visible = actions && searchFieldWidth >= MIN_CLEARABLE_FIELD_WIDTH;
++        conflictsButton.visible = unboundButton.visible = actions;
++        sidebarSearchBox.visible = filters;
+         for (List<Button> buttons : List.of(rowNameButtons, rowBindingButtons, rowUnbindButtons,
+                 rowConflictButtons, rowResetButtons, rowSectionButtons, rowSectionHideButtons, rowSectionUnbindButtons, filterChipButtons)) {
+-            buttons.forEach(button -> button.setVisible(button.isVisible() && (actions)));
+-        }
+-        categoryButtons.forEach(button -> button.setVisible(button.isVisible() && (filters)));
+-        categoryHideButtons.forEach(button -> button.setVisible(button.isVisible() && (filters)));
+-        { boolean visibleNow = filters;
+-            categoryFilterButton.setVisible(visibleNow);
+-            modFilterButton.setVisible(visibleNow);
+-        }
++            buttons.forEach(button -> button.visible &= actions);
++        }
++        categoryButtons.forEach(button -> button.visible &= filters);
++        categoryHideButtons.forEach(button -> button.visible &= filters);
++        categoryFilterButton.visible = modFilterButton.visible = filters;
+         for (int i = 0; i < compactTabs.size(); i++) {
+             setButtonState(compactTabs.get(i), compactPage.ordinal() == i ? VisualState.SELECTED : VisualState.NORMAL);
+         }
+@@ -529,7 +520,7 @@
+ 
+     private void updateCompactStatus() {
+         if (compactStatusButton == null) return;
+-        compactStatusButton.setVisible(singlePane && statusIsError && statusMessage != null);
++        compactStatusButton.visible = singlePane && statusIsError && statusMessage != null;
+         compactStatusButton.setTooltip(statusMessage == null ? null : Tooltip.create(statusMessage));
+         compactStatusButton.setTooltipDelay(java.time.Duration.ZERO);
+         setButtonState(compactStatusButton, VisualState.CONFLICT);
+@@ -655,7 +646,7 @@
+         for (int i = 0; i < filterChipButtons.size(); i++) {
+             Button button = filterChipButtons.get(i);
+             FilterChip chip = chipsByFilter[i];
+-            button.setVisible(chip != null);
++            button.visible = chip != null;
+             if (chip == null) continue;
+             int chipWidth = Math.max(22, Math.min(maxWidth, font.width(chip.label().getString()) + 14));
+             button.setX(x);
+@@ -722,12 +713,7 @@
+         }
+         boolean selected = selectedMapping != null && showInput();
+         if (ctrlButton != null) {
+-            { boolean visibleNow = selected;
+-                ctrlButton.setVisible(visibleNow);
+-                shiftButton.setVisible(visibleNow);
+-                altButton.setVisible(visibleNow);
+-                deselectButton.setVisible(visibleNow);
+-            }
++            ctrlButton.visible = shiftButton.visible = altButton.visible = deselectButton.visible = selected;
+             setButtonState(ctrlButton, virtualCtrl ? VisualState.SELECTED : VisualState.NORMAL);
+             setButtonState(shiftButton, virtualShift ? VisualState.SELECTED : VisualState.NORMAL);
+             setButtonState(altButton, virtualAlt ? VisualState.SELECTED : VisualState.NORMAL);
+@@ -916,7 +902,7 @@
+         else initKeyboardButtons();
+         setButtonState(keyboardTabButton, mouseMode ? VisualState.NORMAL : VisualState.SELECTED);
+         setButtonState(mouseTabButton, mouseMode ? VisualState.SELECTED : VisualState.NORMAL);
+-        layoutButton.setVisible(!mouseMode);
++        layoutButton.visible = !mouseMode;
+     }
+ 
+     private void initKeyboardButtons() {
+@@ -1074,11 +1060,11 @@
+         searchBox.setX(searchFieldX + 4);
+         searchBox.setWidth(Math.max(1, searchFieldWidth - 4 - (showClear ? 24 : 4)));
+         searchClearButton.setX(searchFieldX + searchFieldWidth - 21);
+-        searchClearButton.setVisible(showClear && showActions());
++        searchClearButton.visible = showClear && showActions();
+     }
+ 
+     private boolean isOverSearchField(double x, double y) {
+-        return searchBox.isVisible() && x >= searchFieldX && x < searchFieldX + searchFieldWidth
++        return searchBox.visible && x >= searchFieldX && x < searchFieldX + searchFieldWidth
+             && y >= searchFieldY && y < searchFieldY + searchFieldHeight;
+     }
+ 
+@@ -1234,17 +1220,14 @@
+             Button conflict = rowConflictButtons.get(slot);
+             Button section = rowSectionButtons.get(slot);
+             boolean sectionRow = entry != null && entry.isSection();
+-            section.setVisible(sectionRow);
+-            rowSectionHideButtons.get(slot).setVisible(sectionRow);
+-            rowSectionUnbindButtons.get(slot).setVisible(sectionRow);
+-            { boolean visibleNow = mapping != null;
+-                name.setVisible(visibleNow);
+-                binding.setVisible(visibleNow);
+-            }
++            section.visible = sectionRow;
++            rowSectionHideButtons.get(slot).visible = sectionRow;
++            rowSectionUnbindButtons.get(slot).visible = sectionRow;
++            name.visible = binding.visible = mapping != null;
+             boolean unbound = mapping != null && bindingIndex.binding(mapping).keys().isEmpty();
+-            clear.setVisible(mapping != null && !unbound);
+-            rowResetButtons.get(slot).setVisible(rowResetFits && changedMappings.contains(mapping));
+-            conflict.setVisible(mapping != null && bindingIndex.conflicts(mapping));
++            clear.visible = mapping != null && !unbound;
++            rowResetButtons.get(slot).visible = rowResetFits && changedMappings.contains(mapping);
++            conflict.visible = mapping != null && bindingIndex.conflicts(mapping);
+             if (sectionRow) {
+                 Component sectionName = KeysetClient.categoryLabel(entry.category());
+                 boolean hidden = isSectionHidden(entry.category());
+@@ -1274,7 +1257,7 @@
+             ((FlatButton) binding).freeKey = unbound;
+             setButtonState(binding, selectedMapping == mapping ? VisualState.SELECTED
+                 : bindingIndex.conflicts(mapping) ? VisualState.CONFLICT : VisualState.NORMAL);
+-            if (conflict.isVisible()) {
++            if (conflict.visible) {
+                 List<KeyMapping> conflictingMappings = KeysetClient.conflictsFor(mapping, bindingIndex.binding(mapping));
+                 String names = conflictingMappings.stream().map(value -> KeysetClient.name(value).getString())
+                     .collect(java.util.stream.Collectors.joining(", "));
+@@ -1337,7 +1320,7 @@
+             Button hideButton = categoryHideButtons.get(slot);
+             hideButton.setX(sidebarX + sidebarWidth - 32);
+             hideButton.setY(categoryListTop + slot * 20);
+-            hideButton.setVisible(false);
++            hideButton.visible = false;
+             boolean itemHidden;
+             int scroll = modFilterMode ? modScroll : categoryScroll;
+             int index = scroll + slot;
+@@ -1345,8 +1328,8 @@
+             boolean selected;
+             String tooltip;
+             if (modFilterMode) {
+-                button.setVisible(index < searchedMods.size());
+-                if (!button.isVisible()) continue;
++                button.visible = index < searchedMods.size();
++                if (!button.visible) continue;
+                 ModFilter value = searchedMods.get(index);
+                 count = value.count();
+                 selected = value.id().equals(modFilter);
+@@ -1354,8 +1337,8 @@
+                 itemHidden = KeysetClient.isModHidden(value.id());
+                 button.setMessage(Component.literal(fitSidebarName(value.name(), count, button.getWidth())));
+             } else {
+-                button.setVisible(index < searchedCategories.size());
+-                if (!button.isVisible()) continue;
++                button.visible = index < searchedCategories.size();
++                if (!button.visible) continue;
+                 KeyMapping.Category value = searchedCategories.get(index);
+                 String name = KeysetClient.categoryLabel(value).getString();
+                 count = categoryCounts.getOrDefault(value, 0);
+@@ -1366,7 +1349,7 @@
+             }
+             button.setTooltip(Tooltip.create(Component.literal(tooltip)));
+             if (button instanceof FlatButton flat) flat.inactiveSection = itemHidden;
+-            hideButton.setVisible(true);
++            hideButton.visible = true;
+             hideButton.setMessage(Component.literal(itemHidden ? "+" : "-"));
+             ((FlatButton) hideButton).icon = itemHidden ? PixelPainter.Icon.PLUS : PixelPainter.Icon.MINUS;
+             hideButton.setTooltip(Tooltip.create(Component.translatable(itemHidden
+@@ -1590,9 +1573,9 @@
+                 Profile profile = profileAt(i);
+                 boolean visible = profile != null && listTop + i * ROW_STEP + 22 <= listBottom;
+                 Button row = rows.get(i);
+-                row.setVisible(visible);
+-                exportButtons.get(i).setVisible(visible);
+-                compareButtons.get(i).setVisible(visible);
++                row.visible = visible;
++                exportButtons.get(i).visible = visible;
++                compareButtons.get(i).visible = visible;
+                 if (!visible) continue;
+                 boolean active = Objects.equals(activeId, profile.id());
+                 int nameWidth = Math.max(1, row.getWidth() - 12);
+@@ -1613,7 +1596,7 @@
+                 row.setMessage(Component.literal(name));
+                 setButtonState(row, active ? VisualState.SELECTED : VisualState.NORMAL);
+                 // The active row has no Compare button; a key held down is painted in its place.
+-                compareButtons.get(i).setVisible(!active && activeId != null);
++                compareButtons.get(i).visible = !active && activeId != null;
+             }
+         }
+ 
+@@ -1675,7 +1658,7 @@
+                 return true;
+             }
+             for (Button widget : widgets) {
+-                if (widget.isVisible() && widget.active && widget.isMouseOver(event.x(), event.y())) {
++                if (widget.visible && widget.active && widget.isMouseOver(event.x(), event.y())) {
+                     widget.mouseClicked(event, doubleClick);
+                     break;
+                 }
+@@ -1689,7 +1672,7 @@
              return true;
          }
  
@@ -27,16 +256,23 @@
              AppearancePalette palette = UiTheme.currentPalette();
              // A soft shadow, an opaque face with a light top edge, so the list lifts off the editor behind it.
              graphics.fill(panelX - 1, panelY + 1, panelX + panelWidth + 1, panelY + panelHeight + 3, 0x66000000);
-@@ -1684,7 +1684,7 @@
+@@ -1701,13 +1684,13 @@
              Component hint = Component.translatable("keyset.profile_drop_hint");
              drawText(graphics, hint, panelX + 14, panelY + panelHeight - 19, panelWidth - 28, palette.muted());
              for (Button widget : widgets) {
--                if (widget.visible) widget.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-                if (widget.isVisible()) widget.extractRenderState(graphics);
 +                if (widget.visible) widget.render(graphics, mouseX, mouseY, partialTick);
              }
              String activeId = activeId();
              for (int i = 0; i < rows.size(); i++) {
-@@ -1699,7 +1699,7 @@
+                 Profile profile = profileAt(i);
+                 Button row = rows.get(i);
+-                if (!row.isVisible() || profile == null || !Objects.equals(activeId, profile.id())) continue;
++                if (!row.visible || profile == null || !Objects.equals(activeId, profile.id())) continue;
+                 String active = Component.translatable("keyset.profile_active_badge").getString();
+                 Button column = compareButtons.get(i);
+                 var look = PixelPainter.button(graphics::fill, column.getX(), column.getY(), column.getWidth(),
+@@ -1716,7 +1699,7 @@
                  if (font.width(active) > room) {
                      active = font.plainSubstrByWidth(active, Math.max(1, room - font.width("…"))) + "…";
                  }
@@ -45,7 +281,7 @@
                      column.getY() + look.dy(), look.color(), false);
              }
          }
-@@ -1796,7 +1796,7 @@
+@@ -1813,7 +1796,7 @@
      }
  
      private String keyName(VirtualKey key) {
@@ -54,12 +290,15 @@
      }
  
      private void captureMappingAt(int slot) {
-@@ -2100,23 +2100,23 @@
+@@ -2117,29 +2100,23 @@
      }
  
      @Override
--    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
--        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+-    public void extractBackground(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
+-        super.extractBackground(graphics);
 -    }
 -
 -    private void drawText(GuiGraphicsExtractor graphics, Component text, int x, int y, int maxWidth, int color) {
@@ -83,12 +322,15 @@
      }
  
      @Override
--    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
 +    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
          AppearancePalette palette = UiTheme.currentPalette();
          // While the profile list is open it alone reacts to the pointer; the editor behind just sits there.
          int pointerX = mouseX, pointerY = mouseY;
-@@ -2129,14 +2129,14 @@
+@@ -2152,14 +2129,14 @@
          graphics.fill(0, singlePane ? viewport.footerY() - 5 : height - 39, width, height, palette.panel());
          if (singlePane) {
              KeysetBranding.drawLogo(graphics, 8, 6, 20, 20);
@@ -101,13 +343,22 @@
          } else {
              KeysetBranding.drawLogo(graphics, 12, 3, 34, 34);
 -            graphics.text(font, "KEYSET", 52, 10, palette.text(), false);
--            graphics.text(font, KeysetBranding.VERSION + "+mc26.3", 52, 21, palette.muted(), false);
+-            graphics.text(font, KeysetBranding.VERSION + "+mc26.4", 52, 21, palette.muted(), false);
 +            graphics.drawString(font, "KEYSET", 52, 10, palette.text(), false);
 +            graphics.drawString(font, KeysetBranding.VERSION + " / " + KeysetBranding.MINECRAFT_VERSION, 52, 21, palette.muted(), false);
              PixelPainter.verticalRule(graphics::fill, doneButton.getX() - 7, doneButton.getY() + 4, 18, palette);
          }
  
-@@ -2187,13 +2187,13 @@
+@@ -2187,7 +2164,7 @@
+             int lineEnd = maxLeftScroll > 0 ? leftBarX() - 6 : sidebarX + sidebarWidth - 12;
+             graphics.fill(sidebarX + 12, categoryCardY, lineEnd, categoryCardY + 1, UiTheme.border());
+         }
+-        if (showCategories() && sidebarSearchBox != null && sidebarSearchBox.isVisible()) {
++        if (showCategories() && sidebarSearchBox != null && sidebarSearchBox.visible) {
+             PixelPainter.textField(graphics::fill, sidebarSearchBox.getX() - 4, sidebarSearchBox.getY() - 5,
+                 sidebarSearchBox.getWidth() + 8, 18, palette, sidebarSearchBox.isFocused());
+         }
+@@ -2210,13 +2187,13 @@
              : Component.translatable("keyset.bindings_for_key", inputLabel(virtualKeyFilter));
          drawText(graphics, listTitle, mainX + 12, listTitleY, mainWidth - 110, UiTheme.text());
          Component count = Component.translatable("keyset.binding_count", filteredMappings.size());
@@ -124,7 +375,7 @@
                  rowBindingButtons.get(0).getX() + 5, listTop - 16, UiTheme.muted(), false);
          }
  
-@@ -2258,7 +2258,7 @@
+@@ -2281,7 +2258,7 @@
                  // A small key: its edge as the outline and its face inside, so a dark free key is still visible.
                  graphics.fill(legendX, legendY, legendX + 8, legendY + 8, swatches.get(i).edge());
                  graphics.fill(legendX + 1, legendY + 1, legendX + 7, legendY + 7, swatches.get(i).face());
@@ -133,7 +384,7 @@
                  legendX += 12 + font.width(names[i]) + 16;
              }
          }
-@@ -2272,7 +2272,7 @@
+@@ -2295,7 +2272,7 @@
                  drawText(graphics, Component.translatable("keyset.selection_hint"), sidebarX + 14, summaryY + 8, sidebarWidth - 28, UiTheme.muted());
              }
          } else {
@@ -142,16 +393,23 @@
                  sidebarX + 14, summaryY + 6, UiTheme.text(), false);
              drawText(graphics, KeysetClient.name(selectedMapping), sidebarX + 14, summaryY + 22,
                  sidebarWidth - 212, UiTheme.text());
-@@ -2313,7 +2313,7 @@
+@@ -2336,7 +2313,7 @@
                      sidebarWidth - 4, palette.muted());
              }
          }
--        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-        super.extractRenderState(graphics);
 +        super.render(graphics, mouseX, mouseY, partialTick);
          if (showCategories()) {
              int visibleItems = modFilterMode ? searchedMods.size() : searchedCategories.size();
              if (visibleItems == 0) {
-@@ -2328,7 +2328,7 @@
+@@ -2345,13 +2322,13 @@
+             }
+             for (Map.Entry<Button, Integer> entry : sidebarButtonCounts.entrySet()) {
+                 Button button = entry.getKey();
+-                if (!button.isVisible()) continue;
++                if (!button.visible) continue;
+                 String count = Integer.toString(entry.getValue());
+                 int countX = button.getX() + button.getWidth() - 6 - font.width(count);
                  int countY = button.getY() + (button.getHeight() - font.lineHeight) / 2;
                  int color = button instanceof FlatButton flat && flat.visualState == VisualState.SELECTED
                      ? UiTheme.accentText() : UiTheme.muted();
@@ -160,7 +418,7 @@
              }
          }
          if (dropdown != null) dropdown.render(graphics, pointerX, pointerY, partialTick);
-@@ -2383,18 +2383,18 @@
+@@ -2406,18 +2383,18 @@
          includeHeldModifier(key, modifiers, InputConstants.MOD_CONTROL, InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL);
          includeHeldModifier(key, modifiers, InputConstants.MOD_SHIFT, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT);
          includeHeldModifier(key, modifiers, InputConstants.MOD_ALT, InputConstants.KEY_LALT, InputConstants.KEY_RALT);
@@ -183,7 +441,35 @@
          }
      }
  
-@@ -2663,7 +2663,7 @@
+@@ -2484,19 +2461,19 @@
+     }
+ 
+     private boolean isNavigationAt(double x, double y) {
+-        if (compactTabs.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
++        if (compactTabs.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
+         if (isOverSearchField(x, y) || conflictsButton.isMouseOver(x, y)
+-            || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.isVisible() && sidebarSearchBox.isMouseOver(x, y))
++            || unboundButton.isMouseOver(x, y) || (sidebarSearchBox.visible && sidebarSearchBox.isMouseOver(x, y))
+             || categoryFilterButton.isMouseOver(x, y)
+             || modFilterButton.isMouseOver(x, y) || profileCycleButton.isMouseOver(x, y)
+             || newProfileButton.isMouseOver(x, y) || renameProfileButton.isMouseOver(x, y)
+             || deleteProfileButton.isMouseOver(x, y) || appearanceButton.isMouseOver(x, y)) return true;
+-        if (categoryHideButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+-        if (rowSectionButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+-        if (rowSectionHideButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+-        if (rowConflictButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+-        if (filterChipButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y))) return true;
+-        return categoryButtons.stream().anyMatch(button -> button.isVisible() && button.isMouseOver(x, y));
++        if (categoryHideButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
++        if (rowSectionButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
++        if (rowSectionHideButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
++        if (rowConflictButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
++        if (filterChipButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y))) return true;
++        return categoryButtons.stream().anyMatch(button -> button.visible && button.isMouseOver(x, y));
+     }
+ 
+     @Override
+@@ -2686,7 +2663,7 @@
          return key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
              || key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL
              || key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT
@@ -192,45 +478,54 @@
      }
  
      @Override
-@@ -2774,12 +2774,12 @@
+@@ -2797,18 +2774,12 @@
          }
  
          @Override
--        public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
--            super.extractBackground(graphics, mouseX, mouseY, partialTick);
+-        public void extractBackground(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
+-            super.extractBackground(graphics);
 +        public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 +            super.renderBackground(graphics, mouseX, mouseY, partialTick);
          }
  
          @Override
--        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-        public void extractRenderState(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
 +        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              int panelWidth = Math.min(310, width - 20);
              int panelHeight = 102;
              int x = (width - panelWidth) / 2;
-@@ -2787,9 +2787,9 @@
+@@ -2816,9 +2787,9 @@
              drawCard(graphics, x, y, panelWidth, panelHeight);
              PixelPainter.textField(graphics::fill, x + 12, y + 31, panelWidth - 24, 24, UiTheme.currentPalette(),
                  nameBox.isFocused());
 -            graphics.text(font, dialogTitle, x + 13, y + 12, UiTheme.text());
 -            if (error != null) graphics.text(font, error, x + 13, y + 87, UiTheme.red());
--            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-            super.extractRenderState(graphics);
 +            graphics.drawString(font, dialogTitle, x + 13, y + 12, UiTheme.text());
 +            if (error != null) graphics.drawString(font, error, x + 13, y + 87, UiTheme.red());
 +            super.render(graphics, mouseX, mouseY, partialTick);
          }
      }
  
-@@ -2828,7 +2828,7 @@
+@@ -2857,10 +2828,7 @@
          }
  
          @Override
--        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-        protected void extractContents(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
 +        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              boolean hover = isHovered() && active;
              boolean selected = visualState == VisualState.SELECTED;
              boolean conflict = visualState == VisualState.CONFLICT || inputConflict;
-@@ -2898,7 +2898,7 @@
+@@ -2930,7 +2898,7 @@
                  if (countWidth > 0 && icon.width() + countWidth + 4 <= w) {
                      int iconX = x + (w - icon.width() - countWidth) / 2;
                      PixelPainter.icon(graphics::fill, icon, iconX, y + (h - icon.height()) / 2, color);
@@ -239,7 +534,7 @@
                          color, false);
                  } else {
                      PixelPainter.iconCentered(graphics::fill, icon, x, y, w, h, color);
-@@ -2914,7 +2914,7 @@
+@@ -2946,7 +2914,7 @@
              int textX = centered ? x + (w - font.width(label)) / 2
                  : x + (sectionTitle ? PixelPainter.SECTION_LABEL_INSET : 6);
              int textY = y + (h - font.lineHeight) / 2;

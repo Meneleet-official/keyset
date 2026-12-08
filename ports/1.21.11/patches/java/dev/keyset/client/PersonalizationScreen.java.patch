@@ -9,25 +9,72 @@
  import net.minecraft.client.gui.components.Button;
  import net.minecraft.client.gui.components.EditBox;
  import net.minecraft.client.gui.components.Tooltip;
-@@ -674,7 +674,7 @@
+@@ -246,9 +246,9 @@
+     private void refreshLayoutViewport() {
+         for (var control : layoutControls) {
+             var button = control.button();
+-            button.setVisible(control.row() >= layoutScroll && control.row() < layoutScroll + layoutCapacity);
++            button.visible = control.row() >= layoutScroll && control.row() < layoutScroll + layoutCapacity;
+             button.setY(contentY + (control.row() - layoutScroll) * COLOR_ROW_HEIGHT + 2);
+-            if (!button.isVisible() && button.isFocused()) setFocused(null);
++            if (!button.visible && button.isFocused()) setFocused(null);
+         }
+     }
+ 
+@@ -307,25 +307,25 @@
+         for (var entry : colorBoxes.entrySet()) {
+             int row = entry.getKey().ordinal();
+             EditBox box = entry.getValue();
+-            box.setVisible(isColorRowVisible(row));
+-            if (!box.isVisible() && box.isFocused()) {
++            box.visible = isColorRowVisible(row);
++            if (!box.visible && box.isFocused()) {
+                 box.setFocused(false);
+                 if (getFocused() == box) setFocused(null);
+             }
+             box.setY(colorRowY(row) + 7);
+             ColorSwatchButton swatch = colorSwatches.get(entry.getKey());
+-            swatch.setVisible(box.isVisible());
++            swatch.visible = box.visible;
+             swatch.setY(colorRowY(row) + 2);
+-            if (!swatch.isVisible() && swatch.isFocused()) {
++            if (!swatch.visible && swatch.isFocused()) {
+                 swatch.setFocused(false);
+                 if (getFocused() == swatch) setFocused(null);
+             }
+         }
+         int opacityRow = COLOR_ROW_COUNT - 1;
+         for (var button : List.of(opacityMinusButton, opacityValueButton, opacityPlusButton)) {
+-            button.setVisible(isColorRowVisible(opacityRow));
++            button.visible = isColorRowVisible(opacityRow);
+             button.setY(colorRowY(opacityRow) + 2);
+-            if (!button.isVisible() && button.isFocused()) {
++            if (!button.visible && button.isFocused()) {
+                 button.setFocused(false);
+                 if (getFocused() == button) setFocused(null);
+             }
+@@ -674,10 +674,7 @@
      }
  
      @Override
--    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
 +    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
          updateFocus(mouseX, mouseY);
          KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
          KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, layout.totalInnerWidth(), UiTheme.text());
-@@ -697,7 +697,7 @@
+@@ -700,7 +697,7 @@
              int errorY = footerY - 12;
              KeysetWidgets.drawText(graphics, font, error, innerX, errorY, layout.totalInnerWidth(), UiTheme.red());
          }
--        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-        super.extractRenderState(graphics);
 +        super.render(graphics, mouseX, mouseY, partialTick);
      }
  
      /** The preview follows the setting row under the cursor and keeps the last one when the cursor leaves. */
-@@ -729,7 +729,7 @@
+@@ -732,7 +729,7 @@
          };
      }
  
@@ -36,7 +83,7 @@
          for (HexColorField field : HexColorField.values()) {
              int row = field.ordinal();
              if (!isColorRowVisible(row)) continue;
-@@ -742,7 +742,7 @@
+@@ -745,7 +742,7 @@
              EditBox box = colorBoxes.get(field);
              PixelPainter.textField(graphics::fill, colorInputX, y + 2, colorInputWidth, 20,
                      UiTheme.currentPalette(), box.isFocused(), parseHex(box.getValue()) == null);
@@ -45,7 +92,7 @@
          }
          int opacityRow = COLOR_ROW_COUNT - 1;
          if (isColorRowVisible(opacityRow)) {
-@@ -753,7 +753,7 @@
+@@ -756,7 +753,7 @@
          drawScrollBar(graphics, colorListTop, COLOR_ROW_COUNT, colorCapacity, colorScroll);
      }
  
@@ -54,7 +101,7 @@
          if (capacity >= count) return;
          int trackHeight = capacity * COLOR_ROW_HEIGHT - 2;
          int thumbHeight = Math.max(12, trackHeight * capacity / count);
-@@ -762,19 +762,19 @@
+@@ -765,19 +762,19 @@
                  UiTheme.currentPalette(), false);
      }
  
@@ -77,7 +124,7 @@
              graphics.fill(x + 10, y + 3, x + 12, y + 10, UiTheme.border());
              graphics.fill(x + 9, y + 6, x + 13, y + 9, body);
              return;
-@@ -785,7 +785,7 @@
+@@ -788,7 +785,7 @@
          graphics.fill(x, y, x + 22, y + 19, colors.edge());
          graphics.fill(x + 1, y + 1, x + 21, y + 18, colors.face());
          String label = field == HexColorField.BOUND_KEY ? "A" : field == HexColorField.CONFLICT_KEY ? "!" : "-";
@@ -86,12 +133,18 @@
      }
  
      @Override
-@@ -810,7 +810,7 @@
+@@ -813,12 +810,9 @@
          }
  
          @Override
--        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-        protected void extractContents(GuiGraphicsExtractor graphics) {
+-            int mouseX = graphics.mouseX();
+-            int mouseY = graphics.mouseY();
+-            float partialTick = graphics.partialTicks();
 +        protected void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
              drawColorSample(graphics, field, KeysetClient.appearance(), getX(), getY());
-             if (isHoveredOrFocused()) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
+-            if ((isHovered() || isFocused())) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
++            if (isHoveredOrFocused()) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
                      getWidth() + 2, getHeight() + 2, UiTheme.currentPalette().accentBar());
+         }
+     }

@@ -246,9 +246,9 @@ public final class PersonalizationScreen extends ScaledScreen {
     private void refreshLayoutViewport() {
         for (var control : layoutControls) {
             var button = control.button();
-            button.visible = control.row() >= layoutScroll && control.row() < layoutScroll + layoutCapacity;
+            button.setVisible(control.row() >= layoutScroll && control.row() < layoutScroll + layoutCapacity);
             button.setY(contentY + (control.row() - layoutScroll) * COLOR_ROW_HEIGHT + 2);
-            if (!button.visible && button.isFocused()) setFocused(null);
+            if (!button.isVisible() && button.isFocused()) setFocused(null);
         }
     }
 
@@ -307,25 +307,25 @@ public final class PersonalizationScreen extends ScaledScreen {
         for (var entry : colorBoxes.entrySet()) {
             int row = entry.getKey().ordinal();
             EditBox box = entry.getValue();
-            box.visible = isColorRowVisible(row);
-            if (!box.visible && box.isFocused()) {
+            box.setVisible(isColorRowVisible(row));
+            if (!box.isVisible() && box.isFocused()) {
                 box.setFocused(false);
                 if (getFocused() == box) setFocused(null);
             }
             box.setY(colorRowY(row) + 7);
             ColorSwatchButton swatch = colorSwatches.get(entry.getKey());
-            swatch.visible = box.visible;
+            swatch.setVisible(box.isVisible());
             swatch.setY(colorRowY(row) + 2);
-            if (!swatch.visible && swatch.isFocused()) {
+            if (!swatch.isVisible() && swatch.isFocused()) {
                 swatch.setFocused(false);
                 if (getFocused() == swatch) setFocused(null);
             }
         }
         int opacityRow = COLOR_ROW_COUNT - 1;
         for (var button : List.of(opacityMinusButton, opacityValueButton, opacityPlusButton)) {
-            button.visible = isColorRowVisible(opacityRow);
+            button.setVisible(isColorRowVisible(opacityRow));
             button.setY(colorRowY(opacityRow) + 2);
-            if (!button.visible && button.isFocused()) {
+            if (!button.isVisible() && button.isFocused()) {
                 button.setFocused(false);
                 if (getFocused() == button) setFocused(null);
             }
@@ -674,7 +674,10 @@ public final class PersonalizationScreen extends ScaledScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         updateFocus(mouseX, mouseY);
         KeysetWidgets.drawCard(graphics, panelX, panelY, panelWidth, panelHeight);
         KeysetWidgets.drawText(graphics, font, title, innerX, panelY + 11, layout.totalInnerWidth(), UiTheme.text());
@@ -697,7 +700,7 @@ public final class PersonalizationScreen extends ScaledScreen {
             int errorY = footerY - 12;
             KeysetWidgets.drawText(graphics, font, error, innerX, errorY, layout.totalInnerWidth(), UiTheme.red());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     /** The preview follows the setting row under the cursor and keeps the last one when the cursor leaves. */
@@ -810,9 +813,12 @@ public final class PersonalizationScreen extends ScaledScreen {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            float partialTick = graphics.partialTicks();
             drawColorSample(graphics, field, KeysetClient.appearance(), getX(), getY());
-            if (isHoveredOrFocused()) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
+            if ((isHovered() || isFocused())) PixelPainter.outline4(graphics::fill, getX() - 1, getY() - 1,
                     getWidth() + 2, getHeight() + 2, UiTheme.currentPalette().accentBar());
         }
     }

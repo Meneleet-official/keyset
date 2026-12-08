@@ -10,7 +10,8 @@ Client-side only. Fabric and NeoForge.
 
 | Minecraft | Java | Loaders | Latest release |
 |-----------|------|---------|----------------|
-| 26.3 | 25 | Fabric, NeoForge | 1.4.0 |
+| 26.4 | 25 | Fabric, NeoForge | 1.6.0 |
+| 26.3 | 25 | Fabric, NeoForge | 1.6.0 |
 | 26.2 | 25 | Fabric, NeoForge | 1.4.0 |
 | 1.21.11 | 21 | Fabric, NeoForge | 1.4.0 |
 | 1.21.1 | 21 | Fabric, NeoForge | 1.4.0 |

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(IKeyMappingExtension.class)
 public interface NativeKeyMappingExtensionMixin {
-    @Inject(method = "isActiveAndMatches", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isActiveAndMatches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z", at = @At("HEAD"), cancellable = true)
     private void keyset$matches(InputConstants.Key key, CallbackInfoReturnable<Boolean> cir) {
         Boolean result = KeysetClient.matches((KeyMapping) (Object) this, key);
         if (result != null) cir.setReturnValue(result);

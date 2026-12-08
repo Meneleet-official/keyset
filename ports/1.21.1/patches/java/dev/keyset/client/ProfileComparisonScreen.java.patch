@@ -12,7 +12,21 @@
  import net.minecraft.network.chat.Component;
  
  /** Compares a saved source profile with the active target and selectively copies assignments. */
-@@ -288,7 +287,7 @@
+@@ -233,12 +232,7 @@
+             KeysetWidgets.FlatButton name = rowNameButtons.get(slot);
+             KeysetWidgets.FlatButton source = rowSourceButtons.get(slot);
+             KeysetWidgets.FlatButton target = rowTargetButtons.get(slot);
+-            { boolean visibleNow = visible;
+-                select.setVisible(visibleNow);
+-                name.setVisible(visibleNow);
+-                source.setVisible(visibleNow);
+-                target.setVisible(visibleNow);
+-            }
++            select.visible = name.visible = source.visible = target.visible = visible;
+             if (!visible) continue;
+ 
+             DiffRow row = differences.get(index);
+@@ -293,7 +287,7 @@
          if (sourceProfile == null || targetProfile == null || selectedActionIds.isEmpty()) return;
          try {
              KeysetClient.copyProfileBindings(sourceProfileId, Set.copyOf(selectedActionIds), observedRevision);
@@ -21,16 +35,22 @@
          } catch (IOException | IllegalArgumentException exception) {
              statusMessage = KeysetClient.operationError(exception);
              statusIsError = true;
-@@ -300,19 +299,21 @@
+@@ -305,25 +299,21 @@
      }
  
      @Override
--    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
--        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+-    public void extractBackground(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
+-        super.extractBackground(graphics);
 -    }
 -
 -    @Override
--    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+-        int mouseX = graphics.mouseX();
+-        int mouseY = graphics.mouseY();
+-        float partialTick = graphics.partialTicks();
 +    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 +        // Vanilla 1.21 draws a blurred world here; the screen paints its own backdrop in render().
 +    }
@@ -50,16 +70,16 @@
          int summaryX = Math.max(150, width - 225);
          KeysetWidgets.drawText(graphics, font, Component.translatable("keyset.compare_summary",
              differences.size(), selectedActionIds.size()), summaryX, 20,
-@@ -360,7 +361,7 @@
+@@ -371,7 +361,7 @@
              KeysetWidgets.drawText(graphics, font, statusMessage, 18, height - 27,
                  Math.max(1, applyButton.getX() - 24), statusIsError ? UiTheme.red() : UiTheme.muted());
          }
--        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+-        super.extractRenderState(graphics);
 +        super.render(graphics, mouseX, mouseY, partialTick);
      }
  
      @Override
-@@ -377,17 +378,17 @@
+@@ -388,17 +378,17 @@
      }
  
      @Override
